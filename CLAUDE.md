@@ -1,4 +1,4 @@
-# CLAUDE.md — [YOUR_APP_NAME]
+# CLAUDE.md — てくてくlog
 
 このプロジェクトで作業を開始する前に、必ず以下を参照すること。
 
@@ -10,10 +10,11 @@
 
 ## プロジェクト概要
 
-- **URL**: https://YOUR_APP.vercel.app
-- **リポジトリ**: https://github.com/YOUR_GITHUB/YOUR_REPO
+- **URL**: https://app-du0000dus-projects.vercel.app
+- **Vercelプロジェクト**: du0000dus-projects/app
+- **Supabase**: https://gankicjpcfmiarmhzeqs.supabase.co
 - **スタック**: Next.js 14 App Router / Supabase / Tailwind CSS
-- **作業ディレクトリ**: `C:\path\to\your\app\`
+- **作業ディレクトリ**: `C:\Users\daiki\Desktop\000_Uematsu\003_事業\04_てくてくlog\app\`
 
 ## デザイントークン早見表
 

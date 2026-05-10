@@ -20,3 +20,5 @@ push_log.txt
 # Editor
 .vscode/
 .idea/
+
+.vercel
