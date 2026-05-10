@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg_lv1: #fffbfe;
+  --bg_lv2: #fff0f4;
+  --bg_lv3: #fce7ec;
+  --text_main: #1c1b1f;
+  --text_sub: #6b7280;
+  --text_sub2: #9ca3af;
+  --theme: #e11d48;
+  --accent: #f97316;
+  --pos: #16a34a;
+  --neg: #dc2626;
+  --border_main: #fce7ec;
+  --border_sub: #fff0f4;
+  --theme_text: #ffffff;
+}
+
+.dark {
+  --bg_lv1: #1a0a0f;
+  --bg_lv2: #2d1520;
+  --bg_lv3: #3d2030;
+  --text_main: #fdf2f5;
+  --text_sub: #b0889a;
+  --text_sub2: #7a5566;
+  --theme: #fb7185;
+  --accent: #fb923c;
+  --pos: #22c55e;
+  --neg: #ef4444;
+  --border_main: #3d2030;
+  --border_sub: #2d1520;
+  --theme_text: #ffffff;
+}
+
+*, *::before, *::after {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.1s ease;
+}
+
+body {
+  background-color: var(--bg_lv1);
+  color: var(--text_main);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.btn {
+  @apply rounded-full px-5 py-2 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-1;
+}
+.btn-primary {
+  background-color: var(--theme);
+  color: var(--theme_text);
+}
+.btn-primary:hover { opacity: 0.88; }
+.btn-secondary {
+  background-color: var(--bg_lv3);
+  color: var(--text_main);
+}
+.btn-secondary:hover { opacity: 0.8; }
+
+.card {
+  background-color: var(--bg_lv2);
+  border: 1px solid var(--border_main);
+  @apply rounded-2xl p-5 shadow-sm;
+}
+
+.input {
+  background-color: var(--bg_lv3);
+  border: 1px solid var(--border_main);
+  color: var(--text_main);
+  @apply rounded-xl px-4 py-2.5 text-sm w-full focus:outline-none focus:ring-2;
+}
+
+.progress-track {
+  background-color: var(--bg_lv3);
+  @apply rounded-full h-3 w-full overflow-hidden;
+}
+.progress-fill {
+  background-color: var(--theme);
+  @apply h-full rounded-full transition-all duration-500;
+}

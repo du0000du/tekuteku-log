@@ -1,0 +1,13 @@
+{
+  "name": "てくてくlog",
+  "short_name": "てくてく",
+  "description": "歩数管理・散歩コース提案・栄養管理",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffbfe",
+  "theme_color": "#e11d48",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
