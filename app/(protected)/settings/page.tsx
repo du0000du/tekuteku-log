@@ -164,20 +164,4 @@ export default function SettingsPage() {
         </div>
         <div className="flex gap-2">
           <button className="btn btn-secondary flex-1 text-xs" onClick={handleCopyToken} disabled={!apiToken}>
-            {copied ? 'コピーしました！' : 'トークンをコピー'}
-          </button>
-          <button className="btn btn-secondary flex-1 text-xs" onClick={handleRegenToken} disabled={regenerating || !userId}>
-            {regenerating ? '再生成中...' : 'トークンを再生成'}
-          </button>
-        </div>
-      </div>
-
-      {/* ログアウト */}
-      <button onClick={handleLogout}
-        className="w-full py-3 rounded-2xl text-sm font-medium text-neg border"
-        style={{ borderColor: 'var(--neg)' }}>
-        ログアウト
-      </button>
-    </div>
-  )
-}
+            {copied ? 'コピーしました！' : 'トークンを
