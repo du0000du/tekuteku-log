@@ -124,7 +124,7 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
                 <label className="block text-sm font-medium text-sub mb-1">表示名 *</label>
                 <input
                   className="input"
-                  placeholder="例：うえまつ"
+                  placeholder="例：やまだ"
                   value={form.display_name}
                   onChange={e => update('display_name', e.target.value)}
                 />
@@ -153,11 +153,11 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-sub mb-1">身長(cm)</label>
-                  <input className="input" type="number" placeholder="158" value={form.height_cm} onChange={e => update('height_cm', e.target.value)} />
+                  <input className="input" type="number" placeholder="170" value={form.height_cm} onChange={e => update('height_cm', e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-sub mb-1">体重(kg)</label>
-                  <input className="input" type="number" placeholder="55" value={form.weight_kg} onChange={e => update('weight_kg', e.target.value)} />
+                  <input className="input" type="number" placeholder="60" value={form.weight_kg} onChange={e => update('weight_kg', e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-sub mb-1">年齢</label>
