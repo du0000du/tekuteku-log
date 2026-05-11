@@ -20,6 +20,7 @@ export default function SettingsPage() {
   const [apiToken, setApiToken] = useState('')
   const [copied, setCopied] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
+  const [email, setEmail] = useState('')
 
   useEffect(() => {
     const t = localStorage.getItem('theme') || 'light'
@@ -29,6 +30,7 @@ export default function SettingsPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
       setUserId(user.id)
+      setEmail(user.email ?? '')
       const { data } = await supabase.from('tekuteku_users').select('*').eq('id', user.id).single()
       if (data) {
         setDisplayName(data.display_name || '')
@@ -92,6 +94,18 @@ export default function SettingsPage() {
     <div className="px-4 py-6 max-w-2xl mx-auto">
       <h1 className="text-xl font-bold text-main mb-6">設定 ⚙️</h1>
 
+      {/* ログイン中アカウント */}
+      <div className="card mb-4">
+        <h2 className="text-sm font-semibold text-main mb-1">ログイン中のアカウント</h2>
+        <p className="text-xs text-sub mb-3">別のアカウントに切り替えるには一度ログアウトしてください</p>
+        <div
+          className="rounded-xl p-3 text-sm font-medium break-all"
+          style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)' }}
+        >
+          {email || '—'}
+        </div>
+      </div>
+
       {/* プロフィール */}
       <div className="card mb-4">
         <h2 className="text-sm font-semibold text-main mb-4">プロフィール</h2>
@@ -154,30 +168,4 @@ export default function SettingsPage() {
 
       {/* APIトークン */}
       <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-main mb-1">iOSショートカット用 APIトークン</h2>
-        <p className="text-xs text-sub mb-3">このトークンをiOSショートカットに貼り付けると歩数を同期できます</p>
-        <div
-          className="rounded-xl p-3 font-mono text-xs break-all mb-3"
-          style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)' }}
-        >
-          {apiToken || '—'}
-        </div>
-        <div className="flex gap-2">
-          <button className="btn btn-secondary flex-1 text-xs" onClick={handleCopyToken} disabled={!apiToken}>
-            {copied ? 'コピーしました！' : 'トークンをコピー'}
-          </button>
-          <button className="btn btn-secondary flex-1 text-xs" onClick={handleRegenToken} disabled={regenerating || !userId}>
-            {regenerating ? '再生成中...' : 'トークンを再生成'}
-          </button>
-        </div>
-      </div>
-
-      {/* ログアウト */}
-      <button onClick={handleLogout}
-        className="w-full py-3 rounded-2xl text-sm font-medium text-neg border"
-        style={{ borderColor: 'var(--neg)' }}>
-        ログアウト
-      </button>
-    </div>
-  )
-}
+        <h2 className="text-sm font-semibold text-main mb-1">iOSショー

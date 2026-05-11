@@ -31,5 +31,4 @@ export interface StepLog {
   step_count: number
   source: 'healthkit' | 'manual'
   synced_at: string
-  created_at: string
-}
+  c

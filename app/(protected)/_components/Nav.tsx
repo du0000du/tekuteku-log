@@ -3,11 +3,12 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const navItems = [
-  { href: '/dashboard', label: 'ホーム', icon: '🏠' },
-  { href: '/steps', label: '歩数', icon: '👣' },
-  { href: '/goals', label: '目標', icon: '🎯' },
-  { href: '/routes', label: 'コース', icon: '🗺️' },
-  { href: '/nutrition', label: '栄養', icon: '🥗' },
+  { href: '/dashboard', label: 'ホーム',   icon: '🏠' },
+  { href: '/steps',     label: '歩数',     icon: '👣' },
+  { href: '/goals',     label: '目標',     icon: '🎯' },
+  { href: '/routes',    label: 'コース',   icon: '🗺️' },
+  { href: '/nutrition', label: '栄養',     icon: '🥗' },
+  { href: '/settings',  label: '設定',     icon: '⚙️' },
 ]
 
 export function Nav() {
@@ -39,29 +40,26 @@ export function Nav() {
             )
           })}
         </nav>
-        <Link href="/settings" className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-sub hover:bg-lv3 mt-4">
-          <span className="text-lg">⚙️</span>設定
-        </Link>
       </aside>
 
-      {/* ボトムナビ（スマホ） */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main flex z-50">
-        {navItems.map(item => {
-          const active = pathname === item.href || pathname.startsWith(item.href + '/')
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex-1 flex flex-col items-center py-2 text-xs transition-colors ${
-                active ? 'text-theme' : 'text-sub'
-              }`}
-            >
-              <span className="text-xl">{item.icon}</span>
-              <span className="mt-0.5">{item.label}</span>
-            </Link>
-          )
-        })}
+      {/* ボトムナビ（スマホ）- 横スクロール対応 */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main z-50 overflow-x-auto">
+        <div className="flex min-w-max">
+          {navItems.map(item => {
+            const active = pathname === item.href || pathname.startsWith(item.href + '/')
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center py-2 px-4 text-xs transition-colors ${
+                  active ? 'text-theme' : 'text-sub'
+                }`}
+              >
+                <span className="text-xl">{item.icon}</span>
+                <span className="mt-0.5">{item.label}</span>
+              </Link>
+            )
+          })}
+        </div>
       </nav>
-    </>
-  )
-}
+ 
