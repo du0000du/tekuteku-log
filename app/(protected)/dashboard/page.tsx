@@ -4,6 +4,18 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 
 type StepLog = { log_date: string; step_count: number }
+type Weather = { code: number; temperature: number }
+
+function weatherMessage(code: number): { emoji: string; msg: string } {
+  if (code === 0) return { emoji: '☀️', msg: '快晴！絶好の散歩日和です' }
+  if (code <= 3) return { emoji: '⛅', msg: '気持ちよく歩ける天気です' }
+  if (code >= 45 && code <= 48) return { emoji: '🌫️', msg: '霧に注意。視界が悪い場所は避けて' }
+  if (code >= 51 && code <= 67) return { emoji: '🌧️', msg: '雨模様。室内ストレッチも◎' }
+  if (code >= 71 && code <= 77) return { emoji: '❄️', msg: '雪に注意。暖かい服装で' }
+  if (code >= 80 && code <= 82) return { emoji: '🌦️', msg: 'にわか雨に注意。傘を持って出かけましょう' }
+  if (code >= 95) return { emoji: '⛈️', msg: '雷雨です。今日は無理せず室内で' }
+  return { emoji: '🌤️', msg: '今日も歩いてリフレッシュしましょう' }
+}
 
 function ymd(d: Date): string {
   const y = d.getFullYear()
@@ -78,6 +90,35 @@ export default function DashboardPage() {
   const [longestStreak, setLongestStreak] = useState(0)
   const [loading, setLoading] = useState(true)
   const [userName, setUserName] = useState('')
+  const [weather, setWeather] = useState<Weather | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const fetchWeather = async (lat: number, lng: number) => {
+      try {
+        const res = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`
+        )
+        const data = await res.json()
+        const cw = data?.current_weather
+        if (!cancelled && cw) {
+          setWeather({ code: Number(cw.weathercode), temperature: Number(cw.temperature) })
+        }
+      } catch {
+        // 失敗時は何も表示しない
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+        () => fetchWeather(35.6762, 139.6503),
+        { timeout: 5000, maximumAge: 600000 }
+      )
+    } else {
+      fetchWeather(35.6762, 139.6503)
+    }
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -188,6 +229,45 @@ export default function DashboardPage() {
           {userName ? `${userName}さん` : 'てくてくlog'}
         </h1>
       </div>
+
+      {/* 今日歩こうアクションカード */}
+      {dayShort > 0 ? (
+        <Link
+          href="/routes"
+          className="card mb-4 block"
+          style={{
+            background: 'linear-gradient(135deg, var(--theme), var(--accent))',
+            color: 'white',
+            borderColor: 'transparent',
+          }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">🚶 今日のゴールまであと {dayShort.toLocaleString()}歩</p>
+              <p className="text-xs opacity-90 mt-0.5">コースを確認して出かけよう！</p>
+            </div>
+            <span className="text-sm font-medium whitespace-nowrap">コースを探す →</span>
+          </div>
+        </Link>
+      ) : (
+        <div
+          className="card mb-4 text-center"
+          style={{ backgroundColor: 'var(--pos)', color: 'white', borderColor: 'transparent' }}
+        >
+          <p className="text-sm font-semibold">🎉 今日の目標達成！お疲れさまでした</p>
+        </div>
+      )}
+
+      {/* 今日の天気 */}
+      {weather && (
+        <div className="card mb-4 flex items-center gap-3">
+          <span className="text-3xl">{weatherMessage(weather.code).emoji}</span>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-main">{weatherMessage(weather.code).msg}</p>
+            <p className="text-xs text-sub mt-0.5">現在 {Math.round(weather.temperature)}℃</p>
+          </div>
+        </div>
+      )}
 
       {/* ストリーク */}
       {currentStreak > 0 && (

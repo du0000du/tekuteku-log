@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 
 declare global {
   interface Window {
@@ -23,11 +23,33 @@ type SelectedCourse = {
   kind: RouteKind
 }
 
-const COURSES: Course[] = [
-  { duration: 30, distance: 2400, steps: 3200, calories: 120, bearing: 0 },
-  { duration: 45, distance: 3600, steps: 4800, calories: 170, bearing: 90 },
-  { duration: 60, distance: 4800, steps: 6400, calories: 230, bearing: 45 },
+type BaseCourse = {
+  duration: number
+  baseDistance: number
+  baseSteps: number
+  baseCalories: number
+}
+
+const BASE_COURSES: BaseCourse[] = [
+  { duration: 30, baseDistance: 2400, baseSteps: 3200, baseCalories: 120 },
+  { duration: 45, baseDistance: 3600, baseSteps: 4800, baseCalories: 170 },
+  { duration: 60, baseDistance: 4800, baseSteps: 6400, baseCalories: 230 },
 ]
+
+function todayDateNum(): number {
+  const t = new Date()
+  return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate()
+}
+
+// 日付シードベースの bearing（度）。同じ日・同じ seed なら同じ方向。
+function getDailyBearing(seed: number): number {
+  return (todayDateNum() * 137 + seed * 53) % 360
+}
+
+// 日付シードベースの距離係数（0.9〜1.1）
+function getDistanceFactor(seed: number): number {
+  return 0.9 + ((todayDateNum() * 31 + seed * 17) % 20) / 100
+}
 
 const DURATION_EMOJI: Record<number, string> = { 30: '🌸', 45: '🌿', 60: '⛰️' }
 const DURATION_NAME: Record<number, string> = { 30: 'お気軽', 45: 'ノーマル', 60: 'しっかり' }
@@ -96,6 +118,23 @@ export default function RoutesPage() {
   const [selected, setSelected] = useState<SelectedCourse | null>(null)
   const [apiKey, setApiKey] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [manualSeed, setManualSeed] = useState(0)
+
+  const courses = useMemo<Course[]>(
+    () =>
+      BASE_COURSES.map((c, i) => {
+        const seed = i + manualSeed
+        const factor = getDistanceFactor(seed)
+        return {
+          duration: c.duration,
+          distance: Math.round(c.baseDistance * factor),
+          steps: Math.round(c.baseSteps * factor),
+          calories: Math.round(c.baseCalories * factor),
+          bearing: getDailyBearing(seed),
+        }
+      }),
+    [manualSeed]
+  )
   const mapRef = useRef<HTMLDivElement>(null)
   const autocompleteRef = useRef<any>(null)
 
@@ -158,7 +197,7 @@ export default function RoutesPage() {
     window.open(buildMapsUrl(lat, lng, course, kind), '_blank')
   }
 
-  const selectedCourse = selected ? COURSES.find(c => c.duration === selected.duration) : null
+  const selectedCourse = selected ? courses.find(c => c.duration === selected.duration) : null
 
   return (
     <div className="px-4 py-6 max-w-2xl mx-auto">
@@ -226,7 +265,19 @@ export default function RoutesPage() {
         </div>
       ) : (
         <>
-          {COURSES.map(course => (
+          {/* 別のコースを表示ボタン */}
+          <div className="mb-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setManualSeed(s => s + 1)}
+              className="text-sm font-medium px-4 py-2 rounded-full"
+              style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)', border: '1px solid var(--border_main)' }}
+            >
+              🔄 別のコースを表示
+            </button>
+          </div>
+
+          {courses.map(course => (
             <div key={course.duration} className="mb-5">
               <h3 className="text-sm font-semibold text-main mb-1 flex items-center gap-2">
                 <span>{DURATION_EMOJI[course.duration]}</span>
