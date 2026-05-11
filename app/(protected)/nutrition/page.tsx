@@ -34,10 +34,12 @@ function calcPFC(cal: number) {
   }
 }
 
-// 日本人の食事摂取基準（2020年版）に基づく食塩相当量の目標値
-const SALT_TARGET: Record<string, number> = {
-  male: 7.5,
-  female: 6.5,
+// 目標モードごとの塩分量目安（厚労省 食事摂取基準準拠）
+// 計算用の数値と、UI表示用のレンジラベル
+const SALT_BY_MODE: Record<Mode, { value: number; label: string; note: string }> = {
+  loss:     { value: 6,   label: '6g未満',  note: '高血圧予防・WHO推奨レンジを意識' },
+  maintain: { value: 7.5, label: '7〜8g',   note: '日本人の食事摂取基準 2020 目標値' },
+  gain:     { value: 9,   label: '8〜10g',  note: 'トレーニング時の発汗ロスを考慮' },
 }
 
 // 朝食25% / 昼食35% / 夕食40% の配分
@@ -181,20 +183,32 @@ export default function NutritionPage() {
             </div>
           </div>
 
-          {/* 塩分量目安 */}
+          {/* 塩分量目安（目標モード別） */}
           <div className="card mb-4">
-            <h2 className="text-sm font-semibold text-main mb-2">🧂 塩分量の目安</h2>
+            <h2 className="text-sm font-semibold text-main mb-2">🧂 塩分量の目安（{modeConfig[mode].label.replace('モード', '')}）</h2>
             <div className="flex items-end justify-center gap-2 mb-2">
               <p className="text-4xl font-bold" style={{ color: 'var(--accent)' }}>
-                {SALT_TARGET[gender] ?? 6.5}
-                <span className="text-base text-sub ml-1">g/日</span>
+                {SALT_BY_MODE[mode].label}
+                <span className="text-base text-sub ml-1">/日</span>
               </p>
             </div>
             <p className="text-xs text-sub2 text-center">
-              {gender === 'male' ? '成人男性' : '成人女性'}の食塩相当量目標値（日本人の食事摂取基準 2020年版）
+              {SALT_BY_MODE[mode].note}
             </p>
-            <p className="text-xs text-sub2 text-center mt-1">
-              ※高血圧の予防には1日6g未満、WHO推奨は5g未満が望ましいとされています
+            <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
+              {(['loss', 'maintain', 'gain'] as Mode[]).map(m => (
+                <div
+                  key={m}
+                  className={`text-center p-2 rounded-lg border ${mode === m ? 'border-theme' : 'border-border-main'}`}
+                  style={{ backgroundColor: mode === m ? 'var(--bg_lv3)' : 'transparent' }}
+                >
+                  <p className="text-sub2">{modeConfig[m].label.replace('モード', '')}</p>
+                  <p className="text-main font-semibold mt-0.5">{SALT_BY_MODE[m].label}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-sub2 text-center mt-2">
+              ※ 高血圧予防には1日6g未満（WHO推奨は5g未満）が望ましいとされています
             </p>
           </div>
 
@@ -220,7 +234,7 @@ export default function NutritionPage() {
                     const mealP = Math.round((mealCal * 0.15) / 4)
                     const mealF = Math.round((mealCal * 0.25) / 9)
                     const mealC = Math.round((mealCal * 0.60) / 4)
-                    const mealSalt = ((SALT_TARGET[gender] ?? 6.5) * m.ratio).toFixed(1)
+                    const mealSalt = (SALT_BY_MODE[mode].value * m.ratio).toFixed(1)
                     return (
                       <tr key={m.key} className="border-b border-border-main">
                         <td className="py-2 px-2 text-main font-medium">
@@ -241,7 +255,7 @@ export default function NutritionPage() {
                     <td className="py-2 px-2 text-right text-theme font-bold">{pfc.protein}</td>
                     <td className="py-2 px-2 text-right text-theme font-bold">{pfc.fat}</td>
                     <td className="py-2 px-2 text-right text-theme font-bold">{pfc.carbs}</td>
-                    <td className="py-2 px-2 text-right text-theme font-bold">{(SALT_TARGET[gender] ?? 6.5).toFixed(1)}</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{SALT_BY_MODE[mode].value.toFixed(1)}</td>
                   </tr>
                 </tbody>
               </table>
