@@ -29,20 +29,30 @@ const COURSES: Course[] = [
 
 const DURATION_EMOJI: Record<number, string> = { 30: '🌸', 45: '🌿', 60: '⛰️' }
 const DURATION_DESC: Record<number, string> = {
-  30: 'お気軽コース（30分）',
-  45: 'ノーマルコース（45分）',
-  60: 'しっかりコース（60分）',
+  30: 'お気軽コース（30分・三角ルート）',
+  45: 'ノーマルコース（45分・三角ルート）',
+  60: 'しっかりコース（60分・三角ルート）',
 }
 
-function calcWaypoint(lat: number, lng: number, bearingDeg: number, distanceM: number) {
+function offsetPoint(lat: number, lng: number, bearingDeg: number, distanceM: number) {
   const R = 6371000
-  const d = distanceM / 2
   const b = (bearingDeg * Math.PI) / 180
   const lat1 = (lat * Math.PI) / 180
   const lng1 = (lng * Math.PI) / 180
-  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d / R) + Math.cos(lat1) * Math.sin(d / R) * Math.cos(b))
-  const lng2 = lng1 + Math.atan2(Math.sin(b) * Math.sin(d / R) * Math.cos(lat1), Math.cos(d / R) - Math.sin(lat1) * Math.sin(lat2))
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distanceM / R) + Math.cos(lat1) * Math.sin(distanceM / R) * Math.cos(b))
+  const lng2 = lng1 + Math.atan2(Math.sin(b) * Math.sin(distanceM / R) * Math.cos(lat1), Math.cos(distanceM / R) - Math.sin(lat1) * Math.sin(lat2))
   return { lat: (lat2 * 180) / Math.PI, lng: (lng2 * 180) / Math.PI }
+}
+
+// 三角形ルート: start → P1 → P2 → start
+// P1 はスタートから bearing 方向、P2 は bearing+90° 方向に同距離。
+// 直角二等辺三角形になるので、各辺の合計距離 = d + d√2 + d = d(2+√2)
+// → d = distance / (2 + √2)
+function calcTriangle(lat: number, lng: number, bearingDeg: number, distanceM: number) {
+  const d = distanceM / (2 + Math.SQRT2)
+  const p1 = offsetPoint(lat, lng, bearingDeg, d)
+  const p2 = offsetPoint(lat, lng, bearingDeg + 90, d)
+  return { p1, p2 }
 }
 
 export default function RoutesPage() {
@@ -114,8 +124,9 @@ export default function RoutesPage() {
 
   const openInMaps = (course: Course) => {
     if (!lat || !lng) return
-    const wp = calcWaypoint(lat, lng, course.bearing, course.distance)
-    const url = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${wp.lat},${wp.lng}&travelmode=walking`
+    const { p1, p2 } = calcTriangle(lat, lng, course.bearing, course.distance)
+    const waypoints = `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${waypoints}&travelmode=walking`
     window.open(url, '_blank')
   }
 
@@ -195,10 +206,11 @@ export default function RoutesPage() {
         <>
           {grouped.map(group => (
             <div key={group.duration} className="mb-5">
-              <h3 className="text-sm font-semibold text-main mb-2 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-main mb-1 flex items-center gap-2">
                 <span>{DURATION_EMOJI[group.duration]}</span>
                 {DURATION_DESC[group.duration]}
               </h3>
+              <p className="text-xs text-sub mb-2">スタート → 地点1 → 地点2 → スタート の三角ルート</p>
               <div className="grid grid-cols-2 gap-3">
                 {group.courses.map(course => (
                   <div key={`${course.duration}-${course.pattern}`}
@@ -248,7 +260,10 @@ export default function RoutesPage() {
                   style={{ border: 0 }}
                   loading="lazy"
                   src={`https://www.google.com/maps/embed/v1/directions?key=${apiKey}&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${
-                    (() => { const wp = calcWaypoint(lat!, lng!, selectedCourse.bearing, selectedCourse.distance); return `${wp.lat},${wp.lng}` })()
+                    (() => {
+                      const { p1, p2 } = calcTriangle(lat!, lng!, selectedCourse.bearing, selectedCourse.distance)
+                      return `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
+                    })()
                   }&mode=walking`}
                 />
               </div>

@@ -117,9 +117,13 @@ export function MonthlyChart() {
       <p className="text-xs text-sub mb-3">点線は月の目安（日次目標 × 30日 = {refLine.toLocaleString()}歩）</p>
 
       <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={rows} margin={{ top: 6, right: 0, left: -20, bottom: 0 }}>
+        <BarChart data={rows} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text_sub)' }} />
-          <YAxis tick={{ fontSize: 10, fill: 'var(--text_sub)' }} />
+          <YAxis
+            width={52}
+            tick={{ fontSize: 10, fill: 'var(--text_sub)' }}
+            tickFormatter={(v) => `${Math.round(v / 10000)}万`}
+          />
           <Tooltip
             contentStyle={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)', borderRadius: 12, fontSize: 12 }}
             formatter={(v: number, _name, ctx: any) => {

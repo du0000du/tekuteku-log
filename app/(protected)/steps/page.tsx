@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
 import { HeatmapCalendar } from './HeatmapCalendar'
 import { MonthlyChart } from './MonthlyChart'
+import { WeeklyTrendChart } from './WeeklyTrendChart'
 
 type StepLog = { log_date: string; step_count: number }
 
@@ -204,6 +205,11 @@ export default function StepsPage() {
             </BarChart>
           </ResponsiveContainer>
         )}
+      </div>
+
+      {/* 週次トレンド比較（今週 vs 先週 vs 4週前） */}
+      <div className="mt-4">
+        <WeeklyTrendChart />
       </div>
 
       {/* ヒートマップ（過去5週） */}
