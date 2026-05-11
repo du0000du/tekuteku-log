@@ -168,4 +168,63 @@ export default function SettingsPage() {
 
       {/* APIトークン */}
       <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-main mb-1">iOSショー
+        <h2 className="text-sm font-semibold text-main mb-1">iOSショートカット用 APIトークン</h2>
+        <p className="text-xs text-sub mb-3">このトークンをiOSショートカットに貼り付けると歩数を同期できます</p>
+        <div
+          className="rounded-xl p-3 font-mono text-xs break-all mb-3"
+          style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)' }}
+        >
+          {apiToken || '—'}
+        </div>
+        <div className="flex gap-2">
+          <button className="btn btn-secondary flex-1 text-xs" onClick={handleCopyToken} disabled={!apiToken}>
+            {copied ? 'コピーしました！' : 'トークンをコピー'}
+          </button>
+          <button className="btn btn-secondary flex-1 text-xs" onClick={handleRegenToken} disabled={regenerating || !userId}>
+            {regenerating ? '再生成中...' : 'トークンを再生成'}
+          </button>
+        </div>
+      </div>
+
+      {/* ヘルプ・ガイド */}
+      <div className="card mb-4">
+        <h2 className="text-sm font-semibold text-main mb-3">ヘルプ・ガイド</h2>
+        <div className="space-y-2">
+          <a
+            href="/guide"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between w-full p-3 rounded-xl text-sm text-main"
+            style={{ backgroundColor: 'var(--bg_lv3)' }}
+          >
+            <span>📖 セットアップガイドを見る</span>
+            <span className="text-sub text-xs">↗</span>
+          </a>
+          <a
+            href="/settings/shortcut"
+            className="flex items-center justify-between w-full p-3 rounded-xl text-sm text-main"
+            style={{ backgroundColor: 'var(--bg_lv3)' }}
+          >
+            <span>📱 ショートカットのセットアップ方法</span>
+            <span className="text-sub text-xs">→</span>
+          </a>
+        </div>
+      </div>
+
+      {/* アカウント（ログアウト） */}
+      <div className="card mb-4">
+        <h2 className="text-sm font-semibold text-main mb-3">アカウント</h2>
+        <button
+          onClick={handleLogout}
+          className="w-full py-3 rounded-xl text-sm font-medium"
+          style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--neg)' }}
+        >
+          ログアウト
+        </button>
+        <p className="text-xs text-sub mt-2 text-center">
+          別のユーザーがこの端末を使う場合はログアウトしてください
+        </p>
+      </div>
+    </div>
+  )
+}

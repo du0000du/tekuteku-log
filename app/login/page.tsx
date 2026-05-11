@@ -69,4 +69,16 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="
+    <div className="min-h-screen flex flex-col items-center justify-center px-4"
+      style={{ background: 'linear-gradient(135deg, var(--theme) 0%, var(--accent) 100%)' }}>
+      <div className="text-center mb-10">
+        <div className="text-7xl mb-4">🚶‍♀️</div>
+        <h1 className="text-4xl font-bold text-white mb-2">てくてくlog</h1>
+        <p className="text-white/75 text-sm">歩く習慣をもっと楽しく</p>
+      </div>
+      <Suspense fallback={<div className="animate-pulse text-white text-sm">読み込み中...</div>}>
+        <LoginForm />
+      </Suspense>
+    </div>
+  )
+}

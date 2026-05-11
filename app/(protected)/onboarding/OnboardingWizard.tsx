@@ -288,3 +288,29 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
               </div>
             )}
             {testResult === 'error' && (
+              <div
+                className="rounded-xl p-3 text-sm text-center mb-4"
+                style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--neg)' }}
+              >
+                接続に失敗しました。トークンを確認してください
+              </div>
+            )}
+
+            <div className="flex gap-3 mt-2">
+              <button className="btn btn-secondary flex-1" onClick={() => setStep(2)}>戻る</button>
+              <button className="btn btn-primary flex-1" onClick={finish}>
+                完了してダッシュボードへ
+              </button>
+            </div>
+            <button
+              className="w-full mt-3 text-sm text-sub underline underline-offset-2"
+              onClick={finish}
+            >
+              スキップしてダッシュボードへ →
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

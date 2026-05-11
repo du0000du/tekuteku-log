@@ -15,4 +15,14 @@ tsconfig.tsbuildinfo
 
 # OS
 .DS_Store
-Thumbs.d
+Thumbs.db
+
+# Logs
+*.log
+push_log.txt
+
+# Editor
+.vscode/
+.idea/
+
+.vercel

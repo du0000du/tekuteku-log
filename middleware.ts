@@ -26,4 +26,17 @@ export async function middleware(request: NextRequest) {
   if (!user && !isPublicPath) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
-  // 初回ログイン時はオンボーディングへ誘導（cooki
+  // 初回ログイン時はオンボーディングへ誘導（cookieで完了済みか判定）
+  // 公開ページ（/guide, /system-design）はログイン済みでもナビ無しで閲覧可
+  if (user && !isPublicPath && !pathname.startsWith('/onboarding') && !pathname.startsWith('/api/')) {
+    const onboardingDone = request.cookies.get('tekuteku_onboarding')?.value
+    if (!onboardingDone) {
+      return NextResponse.redirect(new URL('/onboarding', request.url))
+    }
+  }
+  return supabaseResponse
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+}
