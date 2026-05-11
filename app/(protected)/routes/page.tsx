@@ -8,31 +8,37 @@ declare global {
   }
 }
 
+type RouteKind = 'triangle-r' | 'triangle-l' | 'roundtrip'
+
 type Course = {
-  name: string
   duration: number
   distance: number
   steps: number
   calories: number
   bearing: number
-  pattern: string
+}
+
+type SelectedCourse = {
+  duration: number
+  kind: RouteKind
 }
 
 const COURSES: Course[] = [
-  { name: 'お気軽', duration: 30, distance: 2400, steps: 3200, calories: 120, bearing: 0, pattern: 'A' },
-  { name: 'お気軽', duration: 30, distance: 2400, steps: 3200, calories: 120, bearing: 180, pattern: 'B' },
-  { name: 'ノーマル', duration: 45, distance: 3600, steps: 4800, calories: 170, bearing: 90, pattern: 'A' },
-  { name: 'ノーマル', duration: 45, distance: 3600, steps: 4800, calories: 170, bearing: 270, pattern: 'B' },
-  { name: 'しっかり', duration: 60, distance: 4800, steps: 6400, calories: 230, bearing: 45, pattern: 'A' },
-  { name: 'しっかり', duration: 60, distance: 4800, steps: 6400, calories: 230, bearing: 225, pattern: 'B' },
+  { duration: 30, distance: 2400, steps: 3200, calories: 120, bearing: 0 },
+  { duration: 45, distance: 3600, steps: 4800, calories: 170, bearing: 90 },
+  { duration: 60, distance: 4800, steps: 6400, calories: 230, bearing: 45 },
 ]
 
 const DURATION_EMOJI: Record<number, string> = { 30: '🌸', 45: '🌿', 60: '⛰️' }
-const DURATION_DESC: Record<number, string> = {
-  30: 'お気軽コース（30分・三角ルート）',
-  45: 'ノーマルコース（45分・三角ルート）',
-  60: 'しっかりコース（60分・三角ルート）',
+const DURATION_NAME: Record<number, string> = { 30: 'お気軽', 45: 'ノーマル', 60: 'しっかり' }
+
+const KIND_LABEL: Record<RouteKind, string> = {
+  'triangle-r': '🔺 三角ルート（右回り）',
+  'triangle-l': '🔺 三角ルート（左回り）',
+  'roundtrip': '↩️ 往復ルート',
 }
+
+const ROUTE_KINDS: RouteKind[] = ['triangle-r', 'triangle-l', 'roundtrip']
 
 function offsetPoint(lat: number, lng: number, bearingDeg: number, distanceM: number) {
   const R = 6371000
@@ -44,15 +50,42 @@ function offsetPoint(lat: number, lng: number, bearingDeg: number, distanceM: nu
   return { lat: (lat2 * 180) / Math.PI, lng: (lng2 * 180) / Math.PI }
 }
 
-// 三角形ルート: start → P1 → P2 → start
-// P1 はスタートから bearing 方向、P2 は bearing+90° 方向に同距離。
-// 直角二等辺三角形になるので、各辺の合計距離 = d + d√2 + d = d(2+√2)
-// → d = distance / (2 + √2)
-function calcTriangle(lat: number, lng: number, bearingDeg: number, distanceM: number) {
+// 三角ルート: start → P1 → P2 → start (直角二等辺三角形)
+// 各辺合計 = d + d√2 + d = d(2+√2) → d = distance / (2 + √2)
+// turn: +90° は右回り、-90° は左回り
+function calcTriangle(lat: number, lng: number, bearingDeg: number, distanceM: number, turn: 1 | -1) {
   const d = distanceM / (2 + Math.SQRT2)
   const p1 = offsetPoint(lat, lng, bearingDeg, d)
-  const p2 = offsetPoint(lat, lng, bearingDeg + 90, d)
+  const p2 = offsetPoint(lat, lng, bearingDeg + 90 * turn, d)
   return { p1, p2 }
+}
+
+// 往復ルート: start → destination → start
+// 目的地までの距離は distance/2 (往復で distance になる)
+function calcRoundtrip(lat: number, lng: number, bearingDeg: number, distanceM: number) {
+  const dest = offsetPoint(lat, lng, bearingDeg, distanceM / 2)
+  return { dest }
+}
+
+function buildMapsUrl(lat: number, lng: number, course: Course, kind: RouteKind) {
+  if (kind === 'roundtrip') {
+    const { dest } = calcRoundtrip(lat, lng, course.bearing, course.distance)
+    return `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${dest.lat},${dest.lng}&travelmode=walking`
+  }
+  const turn: 1 | -1 = kind === 'triangle-r' ? 1 : -1
+  const { p1, p2 } = calcTriangle(lat, lng, course.bearing, course.distance, turn)
+  const waypoints = `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
+  return `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${waypoints}&travelmode=walking`
+}
+
+function buildEmbedWaypoints(lat: number, lng: number, course: Course, kind: RouteKind) {
+  if (kind === 'roundtrip') {
+    const { dest } = calcRoundtrip(lat, lng, course.bearing, course.distance)
+    return `${dest.lat},${dest.lng}`
+  }
+  const turn: 1 | -1 = kind === 'triangle-r' ? 1 : -1
+  const { p1, p2 } = calcTriangle(lat, lng, course.bearing, course.distance, turn)
+  return `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
 }
 
 export default function RoutesPage() {
@@ -60,8 +93,7 @@ export default function RoutesPage() {
   const [lng, setLng] = useState<number | null>(null)
   const [locationName, setLocationName] = useState('')
   const [locating, setLocating] = useState(false)
-  const [selectedDuration, setSelectedDuration] = useState<number | null>(null)
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
+  const [selected, setSelected] = useState<SelectedCourse | null>(null)
   const [apiKey, setApiKey] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const mapRef = useRef<HTMLDivElement>(null)
@@ -99,7 +131,6 @@ export default function RoutesPage() {
       initAutocomplete()
       return
     }
-    // 既にスクリプトが追加されている場合は重複ロードしない
     const existing = document.querySelector('script[data-tekuteku-gmaps]') as HTMLScriptElement | null
     if (existing) {
       existing.addEventListener('load', initAutocomplete)
@@ -122,18 +153,12 @@ export default function RoutesPage() {
     )
   }
 
-  const openInMaps = (course: Course) => {
+  const openInMaps = (course: Course, kind: RouteKind) => {
     if (!lat || !lng) return
-    const { p1, p2 } = calcTriangle(lat, lng, course.bearing, course.distance)
-    const waypoints = `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
-    const url = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${waypoints}&travelmode=walking`
-    window.open(url, '_blank')
+    window.open(buildMapsUrl(lat, lng, course, kind), '_blank')
   }
 
-  const grouped = [30, 45, 60].map(dur => ({
-    duration: dur,
-    courses: COURSES.filter(c => c.duration === dur),
-  }))
+  const selectedCourse = selected ? COURSES.find(c => c.duration === selected.duration) : null
 
   return (
     <div className="px-4 py-6 max-w-2xl mx-auto">
@@ -147,7 +172,6 @@ export default function RoutesPage() {
           {locating ? '位置情報を取得中...' : '📍 現在地を使う'}
         </button>
 
-        {/* 場所を検索（APIキーがある場合のみ） */}
         {apiKey && (
           <div className="mt-2">
             <p className="text-xs text-sub mb-1">または場所名・住所で検索</p>
@@ -175,7 +199,7 @@ export default function RoutesPage() {
             <button
               type="button"
               className="text-xs text-sub underline mt-1"
-              onClick={() => { setLat(null); setLng(null); setLocationName(''); setSelectedCourse(null) }}
+              onClick={() => { setLat(null); setLng(null); setLocationName(''); setSelected(null) }}
             >
               クリア
             </button>
@@ -183,7 +207,6 @@ export default function RoutesPage() {
         )}
       </div>
 
-      {/* Google Maps APIキー未設定の案内 */}
       {!apiKey && (
         <div className="card mb-4 border" style={{ borderColor: 'var(--accent)' }}>
           <p className="text-sm font-semibold text-main mb-1">⚙️ Google Maps APIキーの設定が必要です</p>
@@ -196,7 +219,6 @@ export default function RoutesPage() {
         </div>
       )}
 
-      {/* コース一覧 */}
       {!lat ? (
         <div className="text-center py-12 text-sub">
           <p className="text-4xl mb-3">📍</p>
@@ -204,67 +226,68 @@ export default function RoutesPage() {
         </div>
       ) : (
         <>
-          {grouped.map(group => (
-            <div key={group.duration} className="mb-5">
+          {COURSES.map(course => (
+            <div key={course.duration} className="mb-5">
               <h3 className="text-sm font-semibold text-main mb-1 flex items-center gap-2">
-                <span>{DURATION_EMOJI[group.duration]}</span>
-                {DURATION_DESC[group.duration]}
+                <span>{DURATION_EMOJI[course.duration]}</span>
+                {DURATION_NAME[course.duration]}コース（{course.duration}分）
               </h3>
-              <p className="text-xs text-sub mb-2">スタート → 地点1 → 地点2 → スタート の三角ルート</p>
-              <div className="grid grid-cols-2 gap-3">
-                {group.courses.map(course => (
-                  <div key={`${course.duration}-${course.pattern}`}
-                    onClick={() => setSelectedCourse(selectedCourse?.pattern === course.pattern && selectedCourse?.duration === course.duration ? null : course)}
-                    className={`card cursor-pointer transition-all ${
-                      selectedCourse?.pattern === course.pattern && selectedCourse?.duration === course.duration
-                        ? 'border-2 border-theme' : ''
-                    }`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-bold text-main">パターン{course.pattern}</span>
-                      <span className="text-xs text-sub">{course.duration}分</span>
+              <p className="text-xs text-sub mb-2">3パターンから選べます（三角・右回り／左回り／往復）</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {ROUTE_KINDS.map(kind => {
+                  const isSelected = selected?.duration === course.duration && selected?.kind === kind
+                  return (
+                    <div
+                      key={`${course.duration}-${kind}`}
+                      onClick={() => setSelected(isSelected ? null : { duration: course.duration, kind })}
+                      className={`card cursor-pointer transition-all ${
+                        isSelected ? 'border-2 border-theme' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-bold text-main">{KIND_LABEL[kind]}</span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-sub">距離</span>
+                          <span className="text-main font-medium">{(course.distance / 1000).toFixed(1)}km</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-sub">歩数目安</span>
+                          <span className="text-main font-medium">{course.steps.toLocaleString()}歩</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-sub">消費カロリー</span>
+                          <span className="text-theme font-semibold">〜{course.calories}kcal</span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={e => { e.stopPropagation(); openInMaps(course, kind) }}
+                        className="mt-3 w-full text-xs py-1.5 rounded-lg font-medium"
+                        style={{ backgroundColor: 'var(--theme)', color: 'white' }}
+                      >
+                        Google Mapsで開く 🗺️
+                      </button>
                     </div>
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-sub">距離</span>
-                        <span className="text-main font-medium">{(course.distance / 1000).toFixed(1)}km</span>
-                      </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-sub">歩数目安</span>
-                        <span className="text-main font-medium">{course.steps.toLocaleString()}歩</span>
-                      </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-sub">消費カロリー</span>
-                        <span className="text-theme font-semibold">〜{course.calories}kcal</span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={e => { e.stopPropagation(); openInMaps(course) }}
-                      className="mt-3 w-full text-xs py-1.5 rounded-lg font-medium"
-                      style={{ backgroundColor: 'var(--theme)', color: 'white' }}>
-                      Google Mapsで開く 🗺️
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           ))}
 
           {/* 地図プレビュー（APIキーあり） */}
-          {apiKey && selectedCourse && (
+          {apiKey && selected && selectedCourse && (
             <div className="card mt-2">
-              <p className="text-xs text-sub mb-2">選択中: {selectedCourse.name}コース パターン{selectedCourse.pattern}</p>
+              <p className="text-xs text-sub mb-2">
+                選択中: {DURATION_NAME[selectedCourse.duration]}コース／{KIND_LABEL[selected.kind]}
+              </p>
               <div ref={mapRef} className="w-full rounded-xl overflow-hidden" style={{ height: 280 }}>
                 <iframe
                   width="100%"
                   height="280"
                   style={{ border: 0 }}
                   loading="lazy"
-                  src={`https://www.google.com/maps/embed/v1/directions?key=${apiKey}&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${
-                    (() => {
-                      const { p1, p2 } = calcTriangle(lat!, lng!, selectedCourse.bearing, selectedCourse.distance)
-                      return `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
-                    })()
-                  }&mode=walking`}
+                  src={`https://www.google.com/maps/embed/v1/directions?key=${apiKey}&origin=${lat},${lng}&destination=${lat},${lng}&waypoints=${buildEmbedWaypoints(lat!, lng!, selectedCourse, selected.kind)}&mode=walking`}
                 />
               </div>
             </div>
@@ -272,7 +295,6 @@ export default function RoutesPage() {
         </>
       )}
 
-      {/* 注意書き */}
       <div className="mt-4 text-xs text-sub2 text-center">
         ※ 歩数・消費カロリーは一般女性（体重55kg・歩幅75cm）を基準とした目安です
       </div>

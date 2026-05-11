@@ -42,24 +42,24 @@ export function Nav() {
         </nav>
       </aside>
 
-      {/* ボトムナビ（スマホ）- 横スクロール対応 + Safe Area */}
+      {/* ボトムナビ（スマホ）- 6項目を等間隔配置 + Safe Area */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main z-50 overflow-x-auto"
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main z-50"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="flex min-w-max">
+        <div className="flex w-full">
           {navItems.map(item => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/')
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center py-2 px-4 text-xs transition-colors ${
+                className={`flex-1 flex flex-col items-center justify-center py-2 px-1 text-[10px] transition-colors ${
                   active ? 'text-theme' : 'text-sub'
                 }`}
               >
-                <span className="text-xl">{item.icon}</span>
-                <span className="mt-0.5">{item.label}</span>
+                <span className="text-xl leading-none">{item.icon}</span>
+                <span className="mt-0.5 truncate w-full text-center">{item.label}</span>
               </Link>
             )
           })}

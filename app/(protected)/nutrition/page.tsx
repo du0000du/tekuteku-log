@@ -28,11 +28,24 @@ function calcTarget(tdee: number, mode: Mode) {
 }
 function calcPFC(cal: number) {
   return {
-    protein: Math.round((cal * 0.25) / 4),
+    protein: Math.round((cal * 0.15) / 4),
     fat: Math.round((cal * 0.25) / 9),
-    carbs: Math.round((cal * 0.50) / 4),
+    carbs: Math.round((cal * 0.60) / 4),
   }
 }
+
+// 日本人の食事摂取基準（2020年版）に基づく食塩相当量の目標値
+const SALT_TARGET: Record<string, number> = {
+  male: 7.5,
+  female: 6.5,
+}
+
+// 朝食25% / 昼食35% / 夕食40% の配分
+const MEAL_RATIO: Array<{ key: 'breakfast' | 'lunch' | 'dinner'; label: string; emoji: string; ratio: number }> = [
+  { key: 'breakfast', label: '朝食', emoji: '🌅', ratio: 0.25 },
+  { key: 'lunch',     label: '昼食', emoji: '☀️', ratio: 0.35 },
+  { key: 'dinner',    label: '夕食', emoji: '🌙', ratio: 0.40 },
+]
 
 export default function NutritionPage() {
   const [gender, setGender] = useState('female')
@@ -168,9 +181,79 @@ export default function NutritionPage() {
             </div>
           </div>
 
+          {/* 塩分量目安 */}
+          <div className="card mb-4">
+            <h2 className="text-sm font-semibold text-main mb-2">🧂 塩分量の目安</h2>
+            <div className="flex items-end justify-center gap-2 mb-2">
+              <p className="text-4xl font-bold" style={{ color: 'var(--accent)' }}>
+                {SALT_TARGET[gender] ?? 6.5}
+                <span className="text-base text-sub ml-1">g/日</span>
+              </p>
+            </div>
+            <p className="text-xs text-sub2 text-center">
+              {gender === 'male' ? '成人男性' : '成人女性'}の食塩相当量目標値（日本人の食事摂取基準 2020年版）
+            </p>
+            <p className="text-xs text-sub2 text-center mt-1">
+              ※高血圧の予防には1日6g未満、WHO推奨は5g未満が望ましいとされています
+            </p>
+          </div>
+
+          {/* 朝昼夕の配分テーブル */}
+          <div className="card mb-4">
+            <h2 className="text-sm font-semibold text-main mb-1">🍽️ 朝・昼・夕の食事バランス目安</h2>
+            <p className="text-xs text-sub mb-3">朝食25% / 昼食35% / 夕食40% で配分した目安です</p>
+            <div className="overflow-x-auto -mx-2">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border-main">
+                    <th className="py-2 px-2 text-left text-sub font-medium">食事</th>
+                    <th className="py-2 px-2 text-right text-sub font-medium">kcal</th>
+                    <th className="py-2 px-2 text-right text-sub font-medium">P (g)</th>
+                    <th className="py-2 px-2 text-right text-sub font-medium">F (g)</th>
+                    <th className="py-2 px-2 text-right text-sub font-medium">C (g)</th>
+                    <th className="py-2 px-2 text-right text-sub font-medium">塩 (g)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {MEAL_RATIO.map(m => {
+                    const mealCal = Math.round(targetCal * m.ratio)
+                    const mealP = Math.round((mealCal * 0.15) / 4)
+                    const mealF = Math.round((mealCal * 0.25) / 9)
+                    const mealC = Math.round((mealCal * 0.60) / 4)
+                    const mealSalt = ((SALT_TARGET[gender] ?? 6.5) * m.ratio).toFixed(1)
+                    return (
+                      <tr key={m.key} className="border-b border-border-main">
+                        <td className="py-2 px-2 text-main font-medium">
+                          <span className="mr-1">{m.emoji}</span>{m.label}
+                          <span className="text-sub2 ml-1">({Math.round(m.ratio * 100)}%)</span>
+                        </td>
+                        <td className="py-2 px-2 text-right text-main">{mealCal.toLocaleString()}</td>
+                        <td className="py-2 px-2 text-right text-main">{mealP}</td>
+                        <td className="py-2 px-2 text-right text-main">{mealF}</td>
+                        <td className="py-2 px-2 text-right text-main">{mealC}</td>
+                        <td className="py-2 px-2 text-right text-main">{mealSalt}</td>
+                      </tr>
+                    )
+                  })}
+                  <tr>
+                    <td className="py-2 px-2 text-main font-bold">合計</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{targetCal.toLocaleString()}</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{pfc.protein}</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{pfc.fat}</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{pfc.carbs}</td>
+                    <td className="py-2 px-2 text-right text-theme font-bold">{(SALT_TARGET[gender] ?? 6.5).toFixed(1)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-sub2 mt-2">
+              ※ 配分は一般的な目安です。生活リズムや運動タイミングに応じて調整してください
+            </p>
+          </div>
+
           <div className="card text-xs text-sub">
             <p className="font-semibold text-main mb-1">💡 PFCバランスについて</p>
-            <p>P（タンパク質）25% / F（脂質）25% / C（炭水化物）50%の割合で計算しています。目安として活用してください。</p>
+            <p>P（タンパク質）15% / F（脂質）25% / C（炭水化物）60%の割合で計算しています。日本人の食事摂取基準（2020年版）の目標範囲内です。目安として活用してください。</p>
           </div>
         </>
       )}
