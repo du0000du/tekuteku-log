@@ -4,6 +4,10 @@ node_modules/
 # Next.js
 .next/
 out/
+tsconfig.tsbuildinfo
+
+# Claude Code worktrees / metadata
+.claude/
 
 # Environment variables (secrets — never commit)
 .env.local

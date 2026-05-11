@@ -199,9 +199,14 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
         {/* Step 2: iOSショートカット設定 */}
         {step === 2 && (
           <div className="card">
-            <h1 className="text-xl font-bold text-main mb-1">iOSショートカットの設定</h1>
-            <p className="text-sm text-sub mb-6">
-              1回だけ設定するだけで、毎日1タップで歩数を同期できます
+            <h1 className="text-xl font-bold text-main mb-1">
+              iOSショートカットの設定 <span className="text-sm font-normal text-sub">（任意）</span>
+            </h1>
+            <p className="text-sm text-sub mb-2">
+              設定すると毎日1タップで歩数を自動記録できます。後から設定画面でもセットアップできます。
+            </p>
+            <p className="text-xs text-sub mt-2 mb-6 p-3 rounded-xl" style={{ backgroundColor: 'var(--bg_lv3)' }}>
+              💡 ショートカットは後からでも設定できます。設定方法は「設定」→「ショートカットのセットアップ方法」から確認できます。
             </p>
 
             {/* APIトークン */}
@@ -248,6 +253,12 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
               <button className="btn btn-secondary flex-1" onClick={() => setStep(1)}>戻る</button>
               <button className="btn btn-primary flex-1" onClick={() => setStep(3)}>次へ</button>
             </div>
+            <button
+              className="w-full mt-3 text-sm text-sub underline underline-offset-2"
+              onClick={() => setStep(3)}
+            >
+              後で設定する →
+            </button>
           </div>
         )}
 
@@ -291,6 +302,12 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
                 完了してダッシュボードへ
               </button>
             </div>
+            <button
+              className="w-full mt-3 text-sm text-sub underline underline-offset-2"
+              onClick={finish}
+            >
+              スキップしてダッシュボードへ →
+            </button>
           </div>
         )}
       </div>

@@ -21,9 +21,22 @@ export async function middleware(request: NextRequest) {
   )
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
-  const publicPaths = ['/login', '/auth', '/api/sync-steps']
-  if (!user && !publicPaths.some(p => pathname.startsWith(p))) {
+  const publicPaths = ['/login', '/auth', '/api/sync-steps', '/guide', '/system-design']
+  const isPublicPath = publicPaths.some(p => pathname.startsWith(p))
+  if (!user && !isPublicPath) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
   // 初回ログイン時はオンボーディングへ誘導（cookieで完了済みか判定）
-  if (user && !pathname.startsWith(
+  // 公開ページ（/guide, /system-design）はログイン済みでもナビ無しで閲覧可
+  if (user && !isPublicPath && !pathname.startsWith('/onboarding') && !pathname.startsWith('/api/')) {
+    const onboardingDone = request.cookies.get('tekuteku_onboarding')?.value
+    if (!onboardingDone) {
+      return NextResponse.redirect(new URL('/onboarding', request.url))
+    }
+  }
+  return supabaseResponse
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+}
