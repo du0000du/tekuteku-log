@@ -3,17 +3,18 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
-type TabId = 'today' | 'week' | 'month'
+type TabKey = 'daily' | 'week7' | 'day30' | 'day90plus'
 
-const TABS: { id: TabId; label: string; desc: string }[] = [
-  { id: 'today', label: '毎日',   desc: '毎日1タップで今日の歩数を送信' },
-  { id: 'week',  label: '7日分',  desc: '過去7日分をまとめて取り込み' },
-  { id: 'month', label: '30日分', desc: '初回の30日分をまとめて取り込み' },
+const TABS: { key: TabKey; label: string; subtitle: string }[] = [
+  { key: 'daily',     label: '① 毎日',     subtitle: '今日の歩数を1タップで送る' },
+  { key: 'week7',     label: '② 7日分',    subtitle: '過去7日分をまとめて取り込む' },
+  { key: 'day30',     label: '③ 30日分',   subtitle: '初回や月1回の一括取り込み' },
+  { key: 'day90plus', label: '④ 過去90日+', subtitle: '30日以上前のデータを分割取り込み' },
 ]
 
 export default function ShortcutSetupPage() {
   const router = useRouter()
-  const [tab, setTab] = useState<TabId>('today')
+  const [tab, setTab] = useState<TabKey>('daily')
   const [apiToken, setApiToken] = useState('')
   const [copied, setCopied] = useState(false)
 
@@ -69,16 +70,16 @@ export default function ShortcutSetupPage() {
       </div>
 
       {/* タブ */}
-      <div className="flex gap-2 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
         {TABS.map(t => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className="flex-1 py-2 rounded-xl text-sm font-medium border transition-all"
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className="py-2 px-2 rounded-xl text-xs font-medium border transition-all"
             style={{
-              backgroundColor: tab === t.id ? 'var(--theme)' : 'var(--bg_lv3)',
-              color: tab === t.id ? 'var(--theme_text)' : 'var(--text_main)',
-              borderColor: tab === t.id ? 'var(--theme)' : 'var(--border_main)',
+              backgroundColor: tab === t.key ? 'var(--theme)' : 'var(--bg_lv3)',
+              color: tab === t.key ? 'var(--theme_text)' : 'var(--text_main)',
+              borderColor: tab === t.key ? 'var(--theme)' : 'var(--border_main)',
             }}
           >
             {t.label}
@@ -87,11 +88,12 @@ export default function ShortcutSetupPage() {
       </div>
 
       <div className="card">
-        <p className="text-sm text-sub mb-4">{TABS.find(t => t.id === tab)?.desc}</p>
+        <p className="text-sm text-sub mb-4">{TABS.find(t => t.key === tab)?.subtitle}</p>
 
-        {tab === 'today' && <TodayShortcut appUrl={appUrl} />}
-        {tab === 'week'  && <RangeShortcut appUrl={appUrl} days={7}  shortcutName="てくてくlog 7日分取り込み" />}
-        {tab === 'month' && <RangeShortcut appUrl={appUrl} days={30} shortcutName="てくてくlog 30日分取り込み" />}
+        {tab === 'daily'     && <DailyContent appUrl={appUrl} />}
+        {tab === 'week7'     && <BulkContent appUrl={appUrl} days={7}  name="てくてくlog 7日分取り込み" />}
+        {tab === 'day30'     && <BulkContent appUrl={appUrl} days={30} name="てくてくlog 30日分取り込み" />}
+        {tab === 'day90plus' && <Day90PlusContent />}
       </div>
 
       <p className="text-xs text-sub2 mt-6">
@@ -116,72 +118,164 @@ function StepRow({ num, children }: { num: string; children: React.ReactNode }) 
   )
 }
 
-function TodayShortcut({ appUrl }: { appUrl: string }) {
+function CommonMistakes() {
   return (
-    <div className="space-y-3">
-      <StepRow num="1">「ショートカット」アプリを開き <strong>＋</strong> で新規ショートカット作成</StepRow>
-      <StepRow num="2">
-        <strong>ヘルスケアのサンプルを検索</strong>：種類 <em>歩数</em> / フィルタ「<em>開始日 が今日である</em>」 / グループ分け<em>日</em> / 並び順序<em>開始日（新しい順）</em> / 制限 <em>1項目</em>
-      </StepRow>
-      <StepRow num="3">
-        <strong>日付のフォーマット</strong>：日付 = ヘルスケアのサンプルの「<em>開始日</em>」、書式 <em>カスタム</em> = <code>yyyy-MM-dd</code>
-      </StepRow>
-      <StepRow num="4">
-        <strong>辞書</strong>：
-        <ul className="list-disc pl-4 mt-1 space-y-0.5">
-          <li>キー <code>step_count</code> / 値 = ヘルスケアのサンプルの「値」（数値）</li>
-          <li>キー <code>log_date</code> / 値 = フォーマット済みの日付</li>
-        </ul>
-      </StepRow>
-      <StepRow num="5">
-        <strong>URLの内容を取得</strong>：
-        <ul className="list-disc pl-4 mt-1 space-y-0.5">
-          <li>URL: <code className="break-all">{appUrl}/api/sync-steps</code></li>
-          <li>方法: <code>POST</code></li>
-          <li>ヘッダー: <code>Authorization</code> = <code>Bearer &lt;トークン&gt;</code></li>
-          <li>ヘッダー: <code>Content-Type</code> = <code>application/json</code></li>
-          <li>本文: <code>JSON</code> → 辞書（手順4の変数）</li>
-        </ul>
-      </StepRow>
-      <StepRow num="6">
-        ショートカット名を <strong>「てくてくlog 今日の歩数」</strong> として保存。ホーム画面に追加すると毎日タップしやすい
-      </StepRow>
+    <div className="p-3 rounded-xl text-xs mt-4 space-y-1" style={{ backgroundColor: 'var(--bg_lv3)' }}>
+      <p className="font-semibold text-main">⚠️ よくある間違い</p>
+      <p>❌ グループ分けを「毎回尋ねる」のまま実行 → 必ず「<b>日</b>」に変更</p>
+      <p>❌ 書式設定で「値（歩数）」を選ぶ → 必ず「<b>開始日</b>」を選択</p>
+      <p>❌ step_count フィールドをテキスト型にする → 「<b>数字</b>」型を選択</p>
+      <p>❌ 辞書（Dictionary）ステップを本文に使う → URLアクションの「<b>新規フィールドを追加</b>」で直接設定</p>
     </div>
   )
 }
 
-function RangeShortcut({ appUrl, days, shortcutName }: { appUrl: string; days: number; shortcutName: string }) {
+function TwoHundredError() {
+  return (
+    <div
+      className="p-3 rounded-xl text-xs mt-3 space-y-1"
+      style={{ backgroundColor: 'var(--bg_lv3)', border: '1px solid var(--neg)' }}
+    >
+      <p className="font-semibold" style={{ color: 'var(--neg)' }}>
+        ⚠️「200個のヘルスケア項目…許可されていません」エラーが出た場合
+      </p>
+      <p><b>対策A（推奨）：</b>「設定」→「プライバシーとセキュリティ」→「ヘルスケア」→「ショートカット」→「すべてのヘルスケアデータへのアクセスを許可」をオン</p>
+      <p><b>対策B：</b>④の分割取り込み方式を使う（30日ずつ3回に分けて実行）</p>
+    </div>
+  )
+}
+
+function DailyContent({ appUrl }: { appUrl: string }) {
+  return (
+    <div className="space-y-3">
+      <StepRow num="1">「<b>ショートカット</b>」アプリ → 右上「<b>＋</b>」で新規作成</StepRow>
+      <StepRow num="2">
+        「<b>ヘルスケアのサンプルを検索</b>」を追加：
+        <ul className="list-disc pl-4 mt-1 space-y-0.5">
+          <li>種類：<b>Steps</b></li>
+          <li>フィルタ：開始日 が今日である</li>
+          <li>グループ分け：<b>日</b></li>
+          <li>並び順序：開始日 / 新しい順</li>
+          <li>制限：オン / <b>1項目</b></li>
+        </ul>
+      </StepRow>
+      <StepRow num="3">
+        「<b>繰り返し項目を書式設定</b>」を追加：
+        <ul className="list-disc pl-4 mt-1 space-y-0.5">
+          <li>変数「繰り返し項目」 → <b>「開始日」を選択</b>（※「値」ではない）</li>
+          <li>日付の書式：<b>カスタム</b> → <code>yyyy-MM-dd</code></li>
+        </ul>
+      </StepRow>
+      <StepRow num="4">
+        「<b>URLの内容を取得</b>」を追加：
+        <ul className="list-disc pl-4 mt-1 space-y-0.5">
+          <li>URL: <code className="break-all">{appUrl}/api/sync-steps</code></li>
+          <li>方法：<b>POST</b></li>
+          <li>ヘッダー①：<code>Authorization</code> ／ <code>Bearer &lt;トークン&gt;</code></li>
+          <li>ヘッダー②：<code>Content-Type</code> ／ <code>application/json</code></li>
+          <li>本文を要求：<b>JSON</b></li>
+          <li>「新規フィールドを追加」→ <b>数字</b> → キー <code>step_count</code> → 「繰り返し項目」 → <b>「値」を選択</b></li>
+          <li>「新規フィールドを追加」→ <b>テキスト</b> → キー <code>log_date</code> → 「フォーマット済みの日付」</li>
+        </ul>
+      </StepRow>
+      <StepRow num="5">名前を「<b>てくてくlog 今日の歩数</b>」にして保存 → ホーム画面に追加</StepRow>
+      <CommonMistakes />
+    </div>
+  )
+}
+
+function BulkContent({ appUrl, days, name }: { appUrl: string; days: 7 | 30; name: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-sub">
-        「毎日」ショートカットとほぼ同じ手順。フィルタ・繰り返し・変数を以下に変更します。
+        過去{days}日分の歩数をループで送信します。同じ日付は最新値で上書きされるので何度実行しても安全です。
       </p>
-      <StepRow num="1">
-        <strong>ヘルスケアのサンプルを検索</strong>：種類 <em>歩数</em> / フィルタ「<em>開始日 が次の過去の期間内 {days}日</em>」 / グループ分け<em>日（必須）</em> / 並び順序<em>開始日（古い順）</em> / 制限<em>オフ</em>
-      </StepRow>
+      <StepRow num="1">「<b>ショートカット</b>」アプリ → 新規作成</StepRow>
       <StepRow num="2">
-        <strong>各項目を繰り返す</strong>を追加（繰り返す対象 = ヘルスケアのサンプル）。<br />
-        以降の <em>日付のフォーマット</em>・<em>辞書</em>・<em>URLの内容を取得</em> はすべて「繰り返し」の中に入れる
-      </StepRow>
-      <StepRow num="3">
-        <strong>日付のフォーマット</strong>の日付は「<em>繰り返し項目の開始日</em>」に変更（書式 <code>yyyy-MM-dd</code>）
-      </StepRow>
-      <StepRow num="4">
-        <strong>辞書</strong>の <code>step_count</code> の値は「<em>繰り返し項目の値</em>」に変更
-      </StepRow>
-      <StepRow num="5">
-        <strong>URLの内容を取得</strong>：
+        「<b>ヘルスケアのサンプルを検索</b>」を追加：
         <ul className="list-disc pl-4 mt-1 space-y-0.5">
-          <li>URL: <code className="break-all">{appUrl}/api/sync-steps</code></li>
-          <li>方法: <code>POST</code></li>
-          <li>ヘッダー: <code>Authorization</code> = <code>Bearer &lt;トークン&gt;</code></li>
-          <li>ヘッダー: <code>Content-Type</code> = <code>application/json</code></li>
-          <li>本文: <code>JSON</code> → 辞書（手順4の変数）</li>
+          <li>種類：<b>Steps</b></li>
+          <li>開始日：<b>過去の期間内 {days}日</b></li>
+          <li>グループ分け：<b>日</b>（「毎回尋ねる」のままにしない）</li>
+          <li>入力がありません：オン</li>
+          <li>並び順序：開始日 / <b>古い順</b></li>
+          <li>制限：<b>オフ</b></li>
         </ul>
       </StepRow>
-      <StepRow num="6">
-        ショートカット名を <strong>「{shortcutName}」</strong> として保存
+      <StepRow num="3">「<b>各項目を繰り返す</b>」が自動追加される</StepRow>
+      <StepRow num="4">
+        ループ内に「<b>繰り返し項目を書式設定</b>」：
+        <ul className="list-disc pl-4 mt-1 space-y-0.5">
+          <li>「繰り返し項目」 → <b>「開始日」を選択</b></li>
+          <li>日付の書式：<b>カスタム</b> → <code>yyyy-MM-dd</code></li>
+        </ul>
       </StepRow>
+      <StepRow num="5">
+        ループ内に「<b>URLの内容を取得</b>」：
+        <ul className="list-disc pl-4 mt-1 space-y-0.5">
+          <li>URL: <code className="break-all">{appUrl}/api/sync-steps</code></li>
+          <li>方法：<b>POST</b></li>
+          <li>ヘッダー①：<code>Authorization</code> ／ <code>Bearer &lt;トークン&gt;</code></li>
+          <li>ヘッダー②：<code>Content-Type</code> ／ <code>application/json</code></li>
+          <li>本文を要求：<b>JSON</b></li>
+          <li><b>数字</b> <code>step_count</code>：繰り返し項目の「<b>値</b>」</li>
+          <li><b>テキスト</b> <code>log_date</code>：フォーマット済みの日付</li>
+        </ul>
+      </StepRow>
+      <StepRow num="6">名前：「<b>{name}</b>」で保存</StepRow>
+      <CommonMistakes />
+      {days === 30 && <TwoHundredError />}
+    </div>
+  )
+}
+
+function Day90PlusContent() {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-sub">
+        30日以上前のデータは <b>30日ごとに3本のショートカット</b> に分割するのが安全（200件エラー回避）。
+      </p>
+      <div className="p-3 rounded-xl text-xs text-sub" style={{ backgroundColor: 'var(--bg_lv3)' }}>
+        💡 iPhoneのヘルスケアは通常3〜6ヶ月分のデータを保持。同じ日付は最新値で上書きされるため何度実行しても安全です。
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-sm font-semibold text-main">作るショートカット（3本）</p>
+
+        <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)' }}>
+          <p className="text-sm font-semibold text-main mb-1">A. 直近30日</p>
+          <p className="text-xs text-sub">③ 30日分タブの手順そのまま。名前：「<b>てくてくlog 直近30日</b>」</p>
+        </div>
+
+        <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)' }}>
+          <p className="text-sm font-semibold text-main mb-2">B. 31〜60日前</p>
+          <ol className="list-decimal list-inside text-xs text-sub space-y-1">
+            <li>「<b>日付</b>」アクション（現在の日時）</li>
+            <li>「<b>日付を調整</b>」 <b>-31日</b> → 変数「<code>31日前</code>」</li>
+            <li>「<b>日付を調整</b>」 <b>-60日</b> → 変数「<code>60日前</code>」</li>
+            <li>「ヘルスケアのサンプルを検索」フィルタ①「開始日 が <b>60日前</b> よりも新しい」/ フィルタ②「開始日 が <b>31日前</b> よりも古い」</li>
+            <li>あとは ③ 30日分と同じ手順でループ送信</li>
+            <li>名前：「<b>てくてくlog 31〜60日前取り込み</b>」</li>
+          </ol>
+        </div>
+
+        <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)' }}>
+          <p className="text-sm font-semibold text-main mb-2">C. 61〜90日前</p>
+          <ol className="list-decimal list-inside text-xs text-sub space-y-1">
+            <li>「日付を調整」 <b>-61日</b> → 「<code>61日前</code>」</li>
+            <li>「日付を調整」 <b>-90日</b> → 「<code>90日前</code>」</li>
+            <li>フィルタ①「90日前 よりも新しい」/ フィルタ②「61日前 よりも古い」</li>
+            <li>名前：「<b>てくてくlog 61〜90日前取り込み</b>」</li>
+          </ol>
+        </div>
+      </div>
+
+      <div className="p-3 rounded-xl text-xs" style={{ backgroundColor: 'var(--bg_lv3)' }}>
+        <p className="text-main"><b>実行順</b>：C（61〜90日前）→ B（31〜60日前）→ A（直近30日）の順で実行。</p>
+      </div>
+
+      <CommonMistakes />
+      <TwoHundredError />
     </div>
   )
 }

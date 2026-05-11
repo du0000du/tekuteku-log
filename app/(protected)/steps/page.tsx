@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { HeatmapCalendar } from './HeatmapCalendar'
+import { MonthlyChart } from './MonthlyChart'
 
 type StepLog = { log_date: string; step_count: number }
 
@@ -179,6 +181,14 @@ export default function StepsPage() {
           </ResponsiveContainer>
         )}
       </div>
+
+      {/* ヒートマップ（過去5週） */}
+      <div className="mt-4">
+        <HeatmapCalendar />
+      </div>
+
+      {/* 月別実績（過去6ヶ月） */}
+      <MonthlyChart />
     </div>
   )
 }

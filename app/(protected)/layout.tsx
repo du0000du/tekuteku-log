@@ -6,7 +6,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     <ThemeProvider>
       <div className="min-h-screen bg-lv1">
         <Nav />
-        <main className="md:ml-60 pb-20 md:pb-0">
+        <main className="md:ml-60 pb-28 md:pb-0">
           {children}
         </main>
       </div>

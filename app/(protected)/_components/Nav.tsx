@@ -42,8 +42,11 @@ export function Nav() {
         </nav>
       </aside>
 
-      {/* ボトムナビ（スマホ）- 横スクロール対応 */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main z-50 overflow-x-auto">
+      {/* ボトムナビ（スマホ）- 横スクロール対応 + Safe Area */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-lv2 border-t border-border-main z-50 overflow-x-auto"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         <div className="flex min-w-max">
           {navItems.map(item => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/')

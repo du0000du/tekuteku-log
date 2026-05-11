@@ -104,6 +104,15 @@ export default function GoalsPage() {
     )
   }
 
+  // 今月末の達成ペース予測
+  const today = new Date()
+  const dayOfMonth = today.getDate()
+  const totalDaysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+  const remaining = totalDaysInMonth - dayOfMonth
+  const dailyAvg = dayOfMonth > 0 ? monthSteps / dayOfMonth : 0
+  const projected = Math.round(monthSteps + dailyAvg * remaining)
+  const projectedPct = monthlyGoal > 0 ? Math.round((projected / monthlyGoal) * 100) : 0
+
   if (loading) return <div className="flex items-center justify-center h-screen"><div className="text-sub text-sm">読み込み中...</div></div>
 
   return (
@@ -144,6 +153,17 @@ export default function GoalsPage() {
           <GoalCard label="今日の目標" current={todaySteps} goal={dailyGoal} emoji="☀️" />
           <GoalCard label="今週の目標" current={weekSteps} goal={weeklyGoal} emoji="📅" />
           <GoalCard label="今月の目標" current={monthSteps} goal={monthlyGoal} emoji="🗓️" />
+
+          {/* 今月末の達成ペース予測 */}
+          <div className="card mb-3">
+            <p className="text-xs text-sub mb-1">📈 このペースだと今月末の予測</p>
+            <p className="text-lg font-bold" style={{ color: projectedPct >= 100 ? 'var(--pos)' : 'var(--theme)' }}>
+              {projected.toLocaleString()} 歩（達成率 {projectedPct}%）
+            </p>
+            <p className="text-xs text-sub mt-1">
+              残り{remaining}日 / 1日平均 {Math.round(dailyAvg).toLocaleString()}歩のペース
+            </p>
+          </div>
         </>
       )}
 
