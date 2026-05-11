@@ -2,10 +2,22 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
+function daysInCurrentMonth(): number {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+}
+
+function mondayOfCurrentWeek(): string {
+  const now = new Date()
+  const day = now.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  const monday = new Date(now)
+  monday.setDate(now.getDate() + diff)
+  return monday.toISOString().split('T')[0]
+}
+
 export default function GoalsPage() {
   const [dailyGoal, setDailyGoal] = useState(8000)
-  const [weeklyGoal, setWeeklyGoal] = useState(56000)
-  const [monthlyGoal, setMonthlyGoal] = useState(240000)
   const [todaySteps, setTodaySteps] = useState(0)
   const [weekSteps, setWeekSteps] = useState(0)
   const [monthSteps, setMonthSteps] = useState(0)
@@ -13,6 +25,9 @@ export default function GoalsPage() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState('')
+
+  const weeklyGoal  = dailyGoal * 7
+  const monthlyGoal = dailyGoal * daysInCurrentMonth()
 
   useEffect(() => {
     const load = async () => {
@@ -23,14 +38,15 @@ export default function GoalsPage() {
 
       const { data: goal } = await supabase.from('tekuteku_step_goals')
         .select('*').eq('user_id', user.id).single()
-      if (goal) { setDailyGoal(goal.daily_goal); setWeeklyGoal(goal.weekly_goal); setMonthlyGoal(goal.monthly_goal) }
+      if (goal) {
+        setDailyGoal(goal.daily_goal)
+      }
 
       const today = new Date().toISOString().split('T')[0]
       const { data: t } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).eq('log_date', today).single()
       setTodaySteps(t?.step_count ?? 0)
 
-      const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - weekStart.getDay())
-      const { data: w } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).gte('log_date', weekStart.toISOString().split('T')[0])
+      const { data: w } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).gte('log_date', mondayOfCurrentWeek())
       setWeekSteps(w?.reduce((s, l) => s + l.step_count, 0) ?? 0)
 
       const monthStart = new Date(); monthStart.setDate(1)
@@ -46,7 +62,11 @@ export default function GoalsPage() {
     setSaving(true)
     const supabase = createClient()
     await supabase.from('tekuteku_step_goals').upsert({
-      user_id: userId, daily_goal: dailyGoal, weekly_goal: weeklyGoal, monthly_goal: monthlyGoal, updated_at: new Date().toISOString()
+      user_id:      userId,
+      daily_goal:   dailyGoal,
+      weekly_goal:  dailyGoal * 7,
+      monthly_goal: dailyGoal * daysInCurrentMonth(),
+      updated_at:   new Date().toISOString(),
     }, { onConflict: 'user_id' })
     setSaving(false)
     setEditing(false)
@@ -99,17 +119,21 @@ export default function GoalsPage() {
       {editing ? (
         <div className="card mb-4">
           <h3 className="text-sm font-semibold text-main mb-4">目標歩数を設定</h3>
-          {[
-            { label: '1日の目標', value: dailyGoal, set: setDailyGoal },
-            { label: '1週間の目標', value: weeklyGoal, set: setWeeklyGoal },
-            { label: '1ヶ月の目標', value: monthlyGoal, set: setMonthlyGoal },
-          ].map(item => (
-            <div key={item.label} className="mb-4">
-              <label className="text-xs text-sub block mb-1">{item.label}（歩）</label>
-              <input type="number" value={item.value} onChange={e => item.set(Number(e.target.value))}
-                className="input" step={1000} />
-            </div>
-          ))}
+          <div className="mb-4">
+            <label className="text-xs text-sub block mb-1">1日の目標（歩）</label>
+            <input
+              type="number"
+              value={dailyGoal}
+              onChange={e => setDailyGoal(Number(e.target.value))}
+              className="input"
+              step={1000}
+            />
+          </div>
+          <div className="rounded-xl p-3 text-xs text-sub space-y-1 mb-4"
+               style={{ backgroundColor: 'var(--bg_lv3)' }}>
+            <p>📅 週の目標（×7日）：<strong className="text-main">{(dailyGoal * 7).toLocaleString()} 歩</strong></p>
+            <p>🗓️ 月の目標（×{daysInCurrentMonth()}日）：<strong className="text-main">{(dailyGoal * daysInCurrentMonth()).toLocaleString()} 歩</strong></p>
+          </div>
           <div className="flex gap-2 mt-2">
             <button onClick={saveGoals} disabled={saving} className="btn btn-primary flex-1">{saving ? '保存中...' : '保存'}</button>
             <button onClick={() => setEditing(false)} className="btn btn-secondary flex-1">キャンセル</button>
