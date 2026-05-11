@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const step_count = Number(body.step_count)
+  const step_count = Math.round(Number(body.step_count))
   const log_date = String(body.log_date ?? '')
 
   if (!Number.isInteger(step_count) || step_count < 0) {
@@ -43,19 +43,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'log_date must be YYYY-MM-DD' }, { status: 400 })
   }
 
-  // 同日は上書き（UPSERT）
-  const { error: upsertErr } = await supabase
-    .from('tekuteku_step_logs')
-    .upsert(
-      {
-        user_id: userId,
-        log_date,
-        step_count,
-        source: 'healthkit',
-        synced_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,log_date' },
-    )
+  // 同日は上書き（UPSERT）— SECURITY DEFINER RPC で RLS を迂回
+  const { error: upsertErr } = await supabase.rpc('upsert_step_log', {
+    p_user_id:    userId,
+    p_log_date:   log_date,
+    p_step_count: step_count,
+  })
 
   if (upsertErr) {
     return NextResponse.json({ error: 'Database error' }, { status: 500 })
