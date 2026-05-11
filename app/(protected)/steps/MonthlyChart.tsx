@@ -133,8 +133,15 @@ export function MonthlyChart() {
           />
           <ReferenceLine
             y={refLine}
-            stroke="var(--text_sub2)"
-            strokeDasharray="4 4"
+            stroke="var(--pos)"
+            strokeWidth={2}
+            strokeDasharray="6 3"
+            label={{
+              value: `目標 ${(refLine / 10000).toFixed(1)}万`,
+              position: 'insideTopRight',
+              fontSize: 10,
+              fill: 'var(--pos)',
+            }}
           />
           <Bar dataKey="steps" radius={[6, 6, 0, 0]}>
             {rows.map((r, i) => (

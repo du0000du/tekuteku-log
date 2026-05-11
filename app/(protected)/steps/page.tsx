@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
 import { HeatmapCalendar } from './HeatmapCalendar'
 import { MonthlyChart } from './MonthlyChart'
 
@@ -16,6 +16,7 @@ export default function StepsPage() {
   const [showSyncForm, setShowSyncForm] = useState(false)
   const [lastSynced, setLastSynced] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [dailyGoal, setDailyGoal] = useState<number | null>(null)
 
   const loadLogs = async () => {
     const supabase = createClient()
@@ -29,6 +30,14 @@ export default function StepsPage() {
       .limit(365)
     setLogs(data || [])
     if (data && data.length > 0) setLastSynced(data[0].log_date)
+
+    const { data: goal } = await supabase
+      .from('tekuteku_step_goals')
+      .select('daily_goal')
+      .eq('user_id', user.id)
+      .single()
+    if (goal?.daily_goal && goal.daily_goal > 0) setDailyGoal(goal.daily_goal)
+
     setLoading(false)
   }
 
@@ -60,12 +69,13 @@ export default function StepsPage() {
     steps: l.step_count,
   }))
 
-  // 曜日別平均
-  const byWeekday = Array.from({ length: 7 }, (_, i) => ({ day: ['日','月','火','水','木','金','土'][i], total: 0, count: 0 }))
+  // 曜日別平均（月曜始まり）
+  const byWeekday = Array.from({ length: 7 }, (_, i) => ({ day: ['月','火','水','木','金','土','日'][i], total: 0, count: 0 }))
   logs.forEach(l => {
-    const d = new Date(l.log_date).getDay()
-    byWeekday[d].total += l.step_count
-    byWeekday[d].count++
+    const d = new Date(l.log_date).getDay()      // 日=0..土=6
+    const idx = (d + 6) % 7                       // 月=0..日=6
+    byWeekday[idx].total += l.step_count
+    byWeekday[idx].count++
   })
   const weekdayData = byWeekday.map(w => ({ day: w.day, steps: w.count > 0 ? Math.round(w.total / w.count) : 0 }))
 
@@ -165,13 +175,27 @@ export default function StepsPage() {
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 6, right: 0, left: -20, bottom: 0 }}>
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: 'var(--text_sub)' }} />
               <YAxis tick={{ fontSize: 10, fill: 'var(--text_sub)' }} />
               <Tooltip
                 contentStyle={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)', borderRadius: 12, fontSize: 12 }}
                 formatter={(v: number) => [`${v.toLocaleString()}歩`, '歩数']}
               />
+              {tab === 'daily' && dailyGoal && (
+                <ReferenceLine
+                  y={dailyGoal}
+                  stroke="var(--pos)"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  label={{
+                    value: `目標 ${dailyGoal.toLocaleString()}`,
+                    position: 'insideTopRight',
+                    fontSize: 10,
+                    fill: 'var(--pos)',
+                  }}
+                />
+              )}
               <Bar dataKey="steps" radius={[6, 6, 0, 0]}>
                 {chartData.map((_, i) => (
                   <Cell key={i} fill="var(--theme)" fillOpacity={0.75 + 0.25 * (i / chartData.length)} />

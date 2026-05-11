@@ -1,6 +1,13 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 
+declare global {
+  interface Window {
+    google?: any
+    __tekutekuPlacesInited?: boolean
+  }
+}
+
 type Course = {
   name: string
   duration: number
@@ -46,11 +53,56 @@ export default function RoutesPage() {
   const [selectedDuration, setSelectedDuration] = useState<number | null>(null)
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
   const [apiKey, setApiKey] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
   const mapRef = useRef<HTMLDivElement>(null)
+  const autocompleteRef = useRef<any>(null)
 
   useEffect(() => {
     setApiKey(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '')
   }, [])
+
+  useEffect(() => {
+    if (!apiKey) return
+
+    const initAutocomplete = () => {
+      const input = document.getElementById('place-search-input') as HTMLInputElement | null
+      if (!input || !window.google?.maps?.places || autocompleteRef.current) return
+      const autocomplete = new window.google.maps.places.Autocomplete(input, {
+        types: ['geocode', 'establishment'],
+        componentRestrictions: { country: 'jp' },
+        fields: ['geometry', 'name', 'formatted_address'],
+      })
+      autocomplete.addListener('place_changed', () => {
+        const place = autocomplete.getPlace()
+        if (!place?.geometry?.location) return
+        const newLat = place.geometry.location.lat()
+        const newLng = place.geometry.location.lng()
+        setLat(newLat)
+        setLng(newLng)
+        setLocationName(place.name || place.formatted_address || '検索した場所')
+        setSearchQuery('')
+      })
+      autocompleteRef.current = autocomplete
+    }
+
+    if (window.google?.maps?.places) {
+      initAutocomplete()
+      return
+    }
+    // 既にスクリプトが追加されている場合は重複ロードしない
+    const existing = document.querySelector('script[data-tekuteku-gmaps]') as HTMLScriptElement | null
+    if (existing) {
+      existing.addEventListener('load', initAutocomplete)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places&language=ja`
+    script.async = true
+    script.defer = true
+    script.setAttribute('data-tekuteku-gmaps', 'true')
+    script.onload = initAutocomplete
+    document.head.appendChild(script)
+  }, [apiKey])
 
   const getCurrentLocation = () => {
     setLocating(true)
@@ -83,9 +135,39 @@ export default function RoutesPage() {
           className="btn btn-primary w-full py-3 mb-3">
           {locating ? '位置情報を取得中...' : '📍 現在地を使う'}
         </button>
+
+        {/* 場所を検索（APIキーがある場合のみ） */}
+        {apiKey && (
+          <div className="mt-2">
+            <p className="text-xs text-sub mb-1">または場所名・住所で検索</p>
+            <input
+              id="place-search-input"
+              type="text"
+              className="input w-full"
+              placeholder="例：渋谷駅、代々木公園..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+        )}
+
         {lat && lng && (
-          <div className="text-center text-sm text-pos">
-            ✅ {locationName}（{lat.toFixed(4)}, {lng.toFixed(4)}）
+          <div
+            className="mt-3 p-3 rounded-xl text-sm"
+            style={{ backgroundColor: 'var(--bg_lv3)' }}
+          >
+            <p className="font-semibold text-main">📍 {locationName || 'スタート地点'}</p>
+            <p className="text-xs text-sub mt-0.5">
+              {lat.toFixed(4)}, {lng.toFixed(4)}
+            </p>
+            <button
+              type="button"
+              className="text-xs text-sub underline mt-1"
+              onClick={() => { setLat(null); setLng(null); setLocationName(''); setSelectedCourse(null) }}
+            >
+              クリア
+            </button>
           </div>
         )}
       </div>

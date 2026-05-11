@@ -2,9 +2,23 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
+type MonthDiffRow = {
+  year: number
+  month: number          // 0..11
+  key: string            // YYYY-MM
+  label: string          // 2026年4月
+  steps: number
+  goal: number
+  isCurrent: boolean
+}
+
 function daysInCurrentMonth(): number {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+}
+
+function daysInMonth(year: number, monthIdx0: number): number {
+  return new Date(year, monthIdx0 + 1, 0).getDate()
 }
 
 function mondayOfCurrentWeek(): string {
@@ -16,6 +30,24 @@ function mondayOfCurrentWeek(): string {
   return monday.toISOString().split('T')[0]
 }
 
+function buildPastMonths(count: number) {
+  const now = new Date()
+  const out: { year: number; month: number; key: string; label: string; isCurrent: boolean }[] = []
+  for (let i = 0; i < count; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const y = d.getFullYear()
+    const m = d.getMonth()
+    out.push({
+      year: y,
+      month: m,
+      key: `${y}-${String(m + 1).padStart(2, '0')}`,
+      label: `${y}年${m + 1}月`,
+      isCurrent: i === 0,
+    })
+  }
+  return out
+}
+
 export default function GoalsPage() {
   const [dailyGoal, setDailyGoal] = useState(8000)
   const [todaySteps, setTodaySteps] = useState(0)
@@ -25,6 +57,7 @@ export default function GoalsPage() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState('')
+  const [monthDiffs, setMonthDiffs] = useState<MonthDiffRow[]>([])
 
   const weeklyGoal  = dailyGoal * 7
   const monthlyGoal = dailyGoal * daysInCurrentMonth()
@@ -38,9 +71,8 @@ export default function GoalsPage() {
 
       const { data: goal } = await supabase.from('tekuteku_step_goals')
         .select('*').eq('user_id', user.id).single()
-      if (goal) {
-        setDailyGoal(goal.daily_goal)
-      }
+      const dg = goal?.daily_goal ?? 8000
+      if (goal) setDailyGoal(dg)
 
       const today = new Date().toISOString().split('T')[0]
       const { data: t } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).eq('log_date', today).single()
@@ -52,6 +84,31 @@ export default function GoalsPage() {
       const monthStart = new Date(); monthStart.setDate(1)
       const { data: m } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).gte('log_date', monthStart.toISOString().split('T')[0])
       setMonthSteps(m?.reduce((s, l) => s + l.step_count, 0) ?? 0)
+
+      // 過去6ヶ月分の月別実績集計
+      const months = buildPastMonths(6)
+      const oldest = months[months.length - 1]
+      const startStr = new Date(oldest.year, oldest.month, 1).toISOString().split('T')[0]
+      const { data: monthLogs } = await supabase
+        .from('tekuteku_step_logs')
+        .select('log_date, step_count')
+        .eq('user_id', user.id)
+        .gte('log_date', startStr)
+      const sumByMonth = new Map<string, number>()
+      ;(monthLogs ?? []).forEach(l => {
+        const k = l.log_date.slice(0, 7)
+        sumByMonth.set(k, (sumByMonth.get(k) || 0) + l.step_count)
+      })
+      const diffs: MonthDiffRow[] = months.map(mo => ({
+        year: mo.year,
+        month: mo.month,
+        key: mo.key,
+        label: mo.label,
+        steps: sumByMonth.get(mo.key) ?? 0,
+        goal: dg * daysInMonth(mo.year, mo.month),
+        isCurrent: mo.isCurrent,
+      }))
+      setMonthDiffs(diffs)
 
       setLoading(false)
     }
@@ -99,6 +156,87 @@ export default function GoalsPage() {
           <span className={done ? 'text-pos font-semibold' : 'text-sub'}>
             {done ? '🎉 目標達成！' : `あと ${short.toLocaleString()}${unit}`}
           </span>
+        </div>
+      </div>
+    )
+  }
+
+  const MonthDiffCard = ({ row }: { row: MonthDiffRow }) => {
+    const pct = row.goal > 0 ? Math.round((row.steps / row.goal) * 100) : 0
+    const diff = row.steps - row.goal
+    const achieved = row.steps >= row.goal && row.goal > 0
+    const accentColor = achieved ? 'var(--theme)' : 'var(--text_sub2)'
+    const fillWidth = Math.min(100, pct)
+    // 当月のペース計算
+    const today = new Date()
+    const isThisYearMonth = row.year === today.getFullYear() && row.month === today.getMonth()
+    const dayOfMonth = today.getDate()
+    const totalDays = daysInMonth(row.year, row.month)
+    const dailyAvg = row.isCurrent && dayOfMonth > 0 ? row.steps / dayOfMonth : 0
+    const projected = row.isCurrent ? Math.round(row.steps + dailyAvg * (totalDays - dayOfMonth)) : 0
+
+    return (
+      <div
+        className="rounded-2xl mb-3 overflow-hidden"
+        style={{
+          backgroundColor: 'var(--bg_lv2)',
+          border: '1px solid var(--border_main)',
+        }}
+      >
+        <div className="flex">
+          {/* アクセントバー */}
+          <div style={{ width: 4, backgroundColor: accentColor }} />
+          <div className="flex-1 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-semibold text-main">{row.label}</p>
+              {row.isCurrent ? (
+                <span
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--bg_lv1)' }}
+                >
+                  進行中
+                </span>
+              ) : achieved ? (
+                <span className="text-xs font-semibold" style={{ color: 'var(--pos)' }}>
+                  ✅ 達成
+                </span>
+              ) : (
+                <span className="text-xs font-semibold" style={{ color: 'var(--neg)' }}>
+                  未達
+                </span>
+              )}
+            </div>
+
+            <div className="flex justify-between text-xs text-sub mb-1">
+              <span>実績 <span className="text-main font-medium">{row.steps.toLocaleString()}歩</span></span>
+              <span>目標 <span className="text-main font-medium">{row.goal.toLocaleString()}歩</span></span>
+            </div>
+
+            <div className="progress-track mb-2">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${fillWidth}%`,
+                  backgroundColor: achieved ? 'var(--pos)' : 'var(--theme)',
+                }}
+              />
+            </div>
+
+            <div className="flex justify-between text-xs">
+              <span style={{ color: achieved ? 'var(--pos)' : 'var(--neg)', fontWeight: 600 }}>
+                達成率 {pct}%
+              </span>
+              <span style={{ color: diff >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
+                {diff >= 0 ? '+' : ''}{diff.toLocaleString()}歩
+              </span>
+            </div>
+
+            {row.isCurrent && isThisYearMonth && (
+              <p className="text-[11px] text-sub mt-2">
+                日割りペース: 1日 {Math.round(dailyAvg).toLocaleString()}歩 / 月末予測 {projected.toLocaleString()}歩
+              </p>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -163,6 +301,17 @@ export default function GoalsPage() {
             <p className="text-xs text-sub mt-1">
               残り{remaining}日 / 1日平均 {Math.round(dailyAvg).toLocaleString()}歩のペース
             </p>
+          </div>
+
+          {/* 月別目標 vs 実績差分（過去6ヶ月） */}
+          <div className="mt-5">
+            <h2 className="text-sm font-semibold text-main mb-2">📒 月別 目標 vs 実績（過去6ヶ月）</h2>
+            <p className="text-xs text-sub mb-3">日次目標 × その月の日数を月の目標としています</p>
+            {monthDiffs.length === 0 ? (
+              <div className="card text-center text-sm text-sub py-6">データがありません</div>
+            ) : (
+              monthDiffs.map(row => <MonthDiffCard key={row.key} row={row} />)
+            )}
           </div>
         </>
       )}
