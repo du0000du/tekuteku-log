@@ -207,7 +207,7 @@ export default function StepsPage() {
         )}
       </div>
 
-      {/* 週次トレンド比較（今週 vs 先週 vs 4週前） */}
+      {/* 週次トレンド比較（今週 vs 先週 vs 2週前 vs 3週前） */}
       <div className="mt-4">
         <WeeklyTrendChart />
       </div>

@@ -9,9 +9,20 @@ type NominatimResult = {
 }
 
 type Destination = {
+  id: number
   lat: number
   lng: number
   name: string
+}
+
+export type DestinationPattern = {
+  label: string
+  emoji: string
+  color: string
+  distanceM: number
+  durationMin: number
+  url: string
+  waypoints: any
 }
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -54,13 +65,29 @@ function bearingDeg(lat1: number, lng1: number, lat2: number, lng2: number): num
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360
 }
 
+export function destinationPatternKey(destinationId: number, patternLabel: string): string {
+  return `${destinationId}_${patternLabel}`
+}
+
 type Props = {
   originLat: number | null
   originLng: number | null
   originName: string
+  savedPatterns: Set<string>
+  onToggleSave: (destination: Destination, pattern: DestinationPattern) => void | Promise<void>
+  saving?: string | null
+  onDestinationChange?: (destination: Destination | null) => void
 }
 
-export default function DestinationTab({ originLat, originLng, originName }: Props) {
+export default function DestinationTab({
+  originLat,
+  originLng,
+  originName,
+  savedPatterns,
+  onToggleSave,
+  saving,
+  onDestinationChange,
+}: Props) {
   const [destQuery, setDestQuery] = useState('')
   const [destSuggestions, setDestSuggestions] = useState<NominatimResult[]>([])
   const [destination, setDestination] = useState<Destination | null>(null)
@@ -94,8 +121,13 @@ export default function DestinationTab({ originLat, originLng, originName }: Pro
     }
   }, [destQuery])
 
+  useEffect(() => {
+    onDestinationChange?.(destination)
+  }, [destination, onDestinationChange])
+
   const handleDestSelect = (s: NominatimResult) => {
     setDestination({
+      id: s.place_id,
       lat: parseFloat(s.lat),
       lng: parseFloat(s.lon),
       name: s.display_name,
@@ -124,13 +156,7 @@ export default function DestinationTab({ originLat, originLng, originName }: Pro
     destination != null ? haversineKm(originLat, originLng, destination.lat, destination.lng) : 0
   const tooFar = destination != null && directDistanceKm > 10
 
-  let cards: Array<{
-    label: string
-    emoji: string
-    color: string
-    distanceM: number
-    url: string
-  }> = []
+  let patterns: DestinationPattern[] = []
 
   if (destination && !tooFar) {
     const b = bearingDeg(originLat, originLng, destination.lat, destination.lng)
@@ -150,27 +176,58 @@ export default function DestinationTab({ originLat, originLng, originName }: Pro
       haversineKm(originLat, originLng, w2.lat, w2.lng) * 1000 +
       haversineKm(w2.lat, w2.lng, destination.lat, destination.lng) * 1000
 
-    cards = [
+    const shortestDistM = directM * 2
+    const stopoverDistM = stopoverExtraM + directM
+    const longerDistM = longerExtraM + directM
+
+    patterns = [
       {
         label: '最短ルート',
         emoji: '🔵',
         color: '#3b82f6',
-        distanceM: directM * 2,
+        distanceM: shortestDistM,
+        durationMin: Math.round(shortestDistM / 80),
         url: shortestUrl,
+        waypoints: {
+          kind: 'destination',
+          variant: 'shortest',
+          destinationId: destination.id,
+          destinationLat: destination.lat,
+          destinationLng: destination.lng,
+          midpoints: [],
+        },
       },
       {
         label: '立ち寄りルート',
         emoji: '🟡',
         color: '#eab308',
-        distanceM: stopoverExtraM + directM,
+        distanceM: stopoverDistM,
+        durationMin: Math.round(stopoverDistM / 80),
         url: stopoverUrl,
+        waypoints: {
+          kind: 'destination',
+          variant: 'stopover',
+          destinationId: destination.id,
+          destinationLat: destination.lat,
+          destinationLng: destination.lng,
+          midpoints: [{ lat: w1.lat, lng: w1.lng }],
+        },
       },
       {
         label: 'しっかり散歩',
         emoji: '🔴',
         color: '#ef4444',
-        distanceM: longerExtraM + directM,
+        distanceM: longerDistM,
+        durationMin: Math.round(longerDistM / 80),
         url: longerUrl,
+        waypoints: {
+          kind: 'destination',
+          variant: 'longer',
+          destinationId: destination.id,
+          destinationLat: destination.lat,
+          destinationLng: destination.lng,
+          midpoints: [{ lat: w2.lat, lng: w2.lng }],
+        },
       },
     ]
   }
@@ -257,19 +314,33 @@ export default function DestinationTab({ originLat, originLng, originName }: Pro
             目的地まで直線で約{directDistanceKm.toFixed(2)}km・3パターンから選べます
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {cards.map(card => {
-              const steps = Math.round(card.distanceM / 0.75)
-              const minutes = Math.round(card.distanceM / 80)
+            {patterns.map(pattern => {
+              const steps = Math.round(pattern.distanceM / 0.75)
+              const key = destinationPatternKey(destination.id, pattern.label)
+              const isSaved = savedPatterns.has(key)
+              const isSaving = saving === key
               return (
-                <div key={card.label} className="card">
-                  <p className="text-sm font-bold text-main mb-2">
-                    {card.emoji} {card.label}
-                  </p>
+                <div key={pattern.label} className="card">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <p className="text-sm font-bold text-main">
+                      {pattern.emoji} {pattern.label}
+                    </p>
+                    <button
+                      type="button"
+                      aria-label={isSaved ? 'お気に入りから削除' : 'お気に入りに保存'}
+                      onClick={() => onToggleSave(destination, pattern)}
+                      disabled={isSaving}
+                      className="text-lg leading-none shrink-0 transition-opacity"
+                      style={{ opacity: isSaving ? 0.5 : 1 }}
+                    >
+                      {isSaved ? '❤️' : '🤍'}
+                    </button>
+                  </div>
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="text-sub">往復距離</span>
                       <span className="text-main font-medium">
-                        {(card.distanceM / 1000).toFixed(2)}km
+                        {(pattern.distanceM / 1000).toFixed(2)}km
                       </span>
                     </div>
                     <div className="flex justify-between text-xs">
@@ -280,11 +351,11 @@ export default function DestinationTab({ originLat, originLng, originName }: Pro
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-sub">往復時間</span>
-                      <span className="text-theme font-semibold">約{minutes}分</span>
+                      <span className="text-theme font-semibold">約{pattern.durationMin}分</span>
                     </div>
                   </div>
                   <a
-                    href={card.url}
+                    href={pattern.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-3 w-full block text-center text-xs py-1.5 rounded-lg font-medium"

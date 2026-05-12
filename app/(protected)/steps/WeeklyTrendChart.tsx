@@ -3,7 +3,13 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts'
 
-type Row = { day: string; thisWeek: number | null; lastWeek: number | null; fourWeeksAgo: number | null }
+type Row = {
+  day: string
+  thisWeek: number | null
+  lastWeek: number | null
+  twoWeeksAgo: number | null
+  threeWeeksAgo: number | null
+}
 
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日']
 
@@ -34,13 +40,14 @@ export function WeeklyTrendChart() {
 
       const thisWeekStart = startOfWeek(new Date())
       const lastWeekStart = new Date(thisWeekStart); lastWeekStart.setDate(lastWeekStart.getDate() - 7)
-      const fourWeeksAgoStart = new Date(thisWeekStart); fourWeeksAgoStart.setDate(fourWeeksAgoStart.getDate() - 28)
+      const twoWeeksAgoStart = new Date(thisWeekStart); twoWeeksAgoStart.setDate(twoWeeksAgoStart.getDate() - 14)
+      const threeWeeksAgoStart = new Date(thisWeekStart); threeWeeksAgoStart.setDate(threeWeeksAgoStart.getDate() - 21)
 
       const { data: logs } = await supabase
         .from('tekuteku_step_logs')
         .select('log_date, step_count')
         .eq('user_id', user.id)
-        .gte('log_date', ymd(fourWeeksAgoStart))
+        .gte('log_date', ymd(threeWeeksAgoStart))
 
       const map = new Map<string, number>()
       ;(logs ?? []).forEach(l => map.set(l.log_date, l.step_count))
@@ -49,7 +56,8 @@ export function WeeklyTrendChart() {
       const built: Row[] = WEEKDAYS.map((day, i) => {
         const dThis = new Date(thisWeekStart); dThis.setDate(dThis.getDate() + i)
         const dLast = new Date(lastWeekStart); dLast.setDate(dLast.getDate() + i)
-        const dFour = new Date(fourWeeksAgoStart); dFour.setDate(dFour.getDate() + i)
+        const dTwo = new Date(twoWeeksAgoStart); dTwo.setDate(dTwo.getDate() + i)
+        const dThree = new Date(threeWeeksAgoStart); dThree.setDate(dThree.getDate() + i)
         const thisStr = ymd(dThis)
         // 未来の曜日は null（折れ線を途切れさせる）
         const thisVal = thisStr > today ? null : (map.get(thisStr) ?? 0)
@@ -57,7 +65,8 @@ export function WeeklyTrendChart() {
           day,
           thisWeek: thisVal,
           lastWeek: map.get(ymd(dLast)) ?? 0,
-          fourWeeksAgo: map.get(ymd(dFour)) ?? 0,
+          twoWeeksAgo: map.get(ymd(dTwo)) ?? 0,
+          threeWeeksAgo: map.get(ymd(dThree)) ?? 0,
         }
       })
       setRows(built)
@@ -74,12 +83,18 @@ export function WeeklyTrendChart() {
     )
   }
 
-  const hasAny = rows.some(r => (r.thisWeek ?? 0) > 0 || (r.lastWeek ?? 0) > 0 || (r.fourWeeksAgo ?? 0) > 0)
+  const hasAny = rows.some(
+    r =>
+      (r.thisWeek ?? 0) > 0 ||
+      (r.lastWeek ?? 0) > 0 ||
+      (r.twoWeeksAgo ?? 0) > 0 ||
+      (r.threeWeeksAgo ?? 0) > 0
+  )
 
   return (
     <div className="card mb-4">
       <p className="text-sm font-semibold text-main mb-1">📈 週次トレンド比較</p>
-      <p className="text-xs text-sub mb-3">今週・先週・4週前の曜日別歩数</p>
+      <p className="text-xs text-sub mb-3">今週・先週・2週前・3週前の曜日別歩数</p>
 
       {!hasAny ? (
         <div className="text-center py-8 text-sub text-sm">
@@ -103,11 +118,21 @@ export function WeeklyTrendChart() {
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line
               type="monotone"
-              dataKey="fourWeeksAgo"
-              name="4週前"
-              stroke="var(--text_sub2)"
+              dataKey="threeWeeksAgo"
+              name="3週前"
+              stroke="#e2e8f0"
               strokeWidth={1.5}
-              strokeDasharray="4 3"
+              strokeDasharray="2 2"
+              dot={{ r: 2 }}
+              connectNulls
+            />
+            <Line
+              type="monotone"
+              dataKey="twoWeeksAgo"
+              name="2週前"
+              stroke="#cbd5e1"
+              strokeWidth={1.5}
+              strokeDasharray="4 2"
               dot={{ r: 2 }}
               connectNulls
             />
