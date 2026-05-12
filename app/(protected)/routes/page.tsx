@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { createClient } from '@/lib/supabase/client'
 import CafeTab from './CafeTab'
 import DestinationTab from './DestinationTab'
 
@@ -11,7 +12,18 @@ declare global {
 }
 
 type RouteKind = 'triangle-r' | 'triangle-l' | 'roundtrip'
-type TabKey = 'course' | 'cafe' | 'destination'
+type TabKey = 'course' | 'cafe' | 'destination' | 'saved'
+
+type SavedRoute = {
+  id: string
+  name: string | null
+  duration_min: number | null
+  start_lat: number | null
+  start_lng: number | null
+  waypoints: any
+  maps_url: string | null
+  created_at: string
+}
 
 type Course = {
   duration: number
@@ -126,6 +138,8 @@ export default function RoutesPage() {
   const [startQuery, setStartQuery] = useState('')
   const [startSuggestions, setStartSuggestions] = useState<Array<{ display_name: string; lat: string; lon: string }>>([])
   const [startSearching, setStartSearching] = useState(false)
+  const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>([])
+  const [savingId, setSavingId] = useState<string | null>(null)
 
   const courses = useMemo<Course[]>(
     () =>
@@ -148,6 +162,78 @@ export default function RoutesPage() {
   useEffect(() => {
     setApiKey(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '')
   }, [])
+
+  useEffect(() => {
+    const loadSaved = async () => {
+      const sb = createClient()
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      const { data } = await sb
+        .from('tekuteku_saved_routes')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+      setSavedRoutes((data || []) as SavedRoute[])
+    }
+    loadSaved()
+  }, [])
+
+  const findSaved = (duration: number, kind: RouteKind): SavedRoute | undefined => {
+    if (lat == null || lng == null) return undefined
+    return savedRoutes.find(r =>
+      r.duration_min === duration &&
+      r.waypoints?.kind === kind &&
+      Math.abs((r.start_lat ?? 0) - lat) < 0.0005 &&
+      Math.abs((r.start_lng ?? 0) - lng) < 0.0005
+    )
+  }
+
+  const toggleSave = async (course: Course, kind: RouteKind) => {
+    if (lat == null || lng == null) return
+    const key = `${course.duration}-${kind}`
+    if (savingId === key) return
+    setSavingId(key)
+    try {
+      const sb = createClient()
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      const existing = findSaved(course.duration, kind)
+      if (existing) {
+        await sb.from('tekuteku_saved_routes').delete().eq('id', existing.id)
+        setSavedRoutes(rs => rs.filter(r => r.id !== existing.id))
+      } else {
+        const url = buildMapsUrl(lat, lng, course, kind)
+        const waypoints: any = { kind, bearing: course.bearing, distance: course.distance }
+        if (kind === 'roundtrip') {
+          waypoints.dest = calcRoundtrip(lat, lng, course.bearing, course.distance).dest
+        } else {
+          const turn: 1 | -1 = kind === 'triangle-r' ? 1 : -1
+          const { p1, p2 } = calcTriangle(lat, lng, course.bearing, course.distance, turn)
+          waypoints.p1 = p1
+          waypoints.p2 = p2
+        }
+        const name = `${course.duration}分・${KIND_LABEL[kind]}${locationName ? ' @ ' + locationName : ''}`
+        const { data } = await sb.from('tekuteku_saved_routes').insert({
+          user_id: user.id,
+          name,
+          duration_min: course.duration,
+          start_lat: lat,
+          start_lng: lng,
+          waypoints,
+          maps_url: url,
+        }).select().single()
+        if (data) setSavedRoutes(rs => [data as SavedRoute, ...rs])
+      }
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  const deleteSaved = async (id: string) => {
+    const sb = createClient()
+    await sb.from('tekuteku_saved_routes').delete().eq('id', id)
+    setSavedRoutes(rs => rs.filter(r => r.id !== id))
+  }
 
   useEffect(() => {
     if (!startQuery.trim() || startQuery.length < 2) {
@@ -314,6 +400,7 @@ export default function RoutesPage() {
           { key: 'course', label: '🚶 コース' },
           { key: 'cafe', label: '☕ カフェ' },
           { key: 'destination', label: '🗺 目的地' },
+          { key: 'saved', label: `❤️ 保存済み${savedRoutes.length > 0 ? `（${savedRoutes.length}）` : ''}` },
         ] as Array<{ key: TabKey; label: string }>).map(t => {
           const isActive = activeTab === t.key
           return (
@@ -337,6 +424,55 @@ export default function RoutesPage() {
       {activeTab === 'cafe' && <CafeTab lat={lat} lng={lng} />}
       {activeTab === 'destination' && (
         <DestinationTab originLat={lat} originLng={lng} originName={locationName} />
+      )}
+
+      {activeTab === 'saved' && (
+        savedRoutes.length === 0 ? (
+          <div className="text-center py-12 text-sub">
+            <p className="text-4xl mb-3">❤️</p>
+            <p className="text-sm">気に入ったコースの ❤️ をタップすると、ここに保存されます</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {savedRoutes.map(r => (
+              <div key={r.id} className="card">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-main">{r.name || '保存したコース'}</p>
+                    <p className="text-xs text-sub mt-0.5">
+                      {r.start_lat != null && r.start_lng != null && (
+                        <>📍 {r.start_lat.toFixed(4)}, {r.start_lng.toFixed(4)}</>
+                      )}
+                    </p>
+                    <p className="text-xs text-sub2 mt-0.5">
+                      {new Date(r.created_at).toLocaleDateString('ja-JP')} に保存
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteSaved(r.id)}
+                    aria-label="削除"
+                    className="text-lg leading-none shrink-0"
+                    title="削除"
+                  >
+                    🗑️
+                  </button>
+                </div>
+                {r.maps_url && (
+                  <a
+                    href={r.maps_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 w-full text-center block text-xs py-1.5 rounded-lg font-medium"
+                    style={{ backgroundColor: 'var(--theme)', color: 'white' }}
+                  >
+                    Google Mapsで開く 🗺️
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        )
       )}
 
       {activeTab === 'course' && (!lat ? (
@@ -368,6 +504,8 @@ export default function RoutesPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {ROUTE_KINDS.map(kind => {
                   const isSelected = selected?.duration === course.duration && selected?.kind === kind
+                  const saved = findSaved(course.duration, kind)
+                  const key = `${course.duration}-${kind}`
                   return (
                     <div
                       key={`${course.duration}-${kind}`}
@@ -376,8 +514,18 @@ export default function RoutesPage() {
                         isSelected ? 'border-2 border-theme' : ''
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between mb-2 gap-2">
                         <span className="text-sm font-bold text-main">{KIND_LABEL[kind]}</span>
+                        <button
+                          type="button"
+                          aria-label={saved ? 'お気に入りから削除' : 'お気に入りに保存'}
+                          onClick={e => { e.stopPropagation(); toggleSave(course, kind) }}
+                          disabled={savingId === key}
+                          className="text-lg leading-none shrink-0 transition-opacity"
+                          style={{ opacity: savingId === key ? 0.5 : 1 }}
+                        >
+                          {saved ? '❤️' : '🤍'}
+                        </button>
                       </div>
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs">
