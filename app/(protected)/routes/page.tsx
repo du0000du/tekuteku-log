@@ -1,5 +1,7 @@
 'use client'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import CafeTab from './CafeTab'
+import DestinationTab from './DestinationTab'
 
 declare global {
   interface Window {
@@ -9,6 +11,7 @@ declare global {
 }
 
 type RouteKind = 'triangle-r' | 'triangle-l' | 'roundtrip'
+type TabKey = 'course' | 'cafe' | 'destination'
 
 type Course = {
   duration: number
@@ -119,6 +122,10 @@ export default function RoutesPage() {
   const [apiKey, setApiKey] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [manualSeed, setManualSeed] = useState(0)
+  const [activeTab, setActiveTab] = useState<TabKey>('course')
+  const [startQuery, setStartQuery] = useState('')
+  const [startSuggestions, setStartSuggestions] = useState<Array<{ display_name: string; lat: string; lon: string }>>([])
+  const [startSearching, setStartSearching] = useState(false)
 
   const courses = useMemo<Course[]>(
     () =>
@@ -141,6 +148,29 @@ export default function RoutesPage() {
   useEffect(() => {
     setApiKey(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '')
   }, [])
+
+  useEffect(() => {
+    if (!startQuery.trim() || startQuery.length < 2) {
+      setStartSuggestions([])
+      return
+    }
+    const timer = setTimeout(async () => {
+      setStartSearching(true)
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(startQuery)}&format=json&limit=5&countrycodes=jp`,
+          { headers: { 'Accept-Language': 'ja' } }
+        )
+        const results = await res.json()
+        setStartSuggestions(results)
+      } catch {
+        setStartSuggestions([])
+      } finally {
+        setStartSearching(false)
+      }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [startQuery])
 
   useEffect(() => {
     if (!apiKey) return
@@ -211,20 +241,52 @@ export default function RoutesPage() {
           {locating ? '位置情報を取得中...' : '📍 現在地を使う'}
         </button>
 
-        {apiKey && (
-          <div className="mt-2">
-            <p className="text-xs text-sub mb-1">または場所名・住所で検索</p>
-            <input
-              id="place-search-input"
-              type="text"
-              className="input w-full"
-              placeholder="例：渋谷駅、代々木公園..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-        )}
+        {/* Nominatim 場所検索（APIキー不要） */}
+        <div className="mt-2 relative">
+          <p className="text-xs text-sub mb-1">または場所名・住所で検索</p>
+          <input
+            type="text"
+            className="input w-full"
+            placeholder="例：渋谷駅、代々木公園、自由が丘..."
+            value={startQuery}
+            onChange={e => { setStartQuery(e.target.value); setStartSuggestions([]) }}
+            autoComplete="off"
+          />
+          {startSearching && (
+            <p className="text-xs text-sub mt-1">検索中...</p>
+          )}
+          {startSuggestions.length > 0 && (
+            <div
+              className="absolute z-10 w-full mt-1 rounded-xl overflow-hidden shadow-lg"
+              style={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)' }}
+            >
+              {startSuggestions.map((s, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="w-full text-left px-3 py-2 text-sm hover:opacity-80 transition-opacity"
+                  style={{
+                    borderBottom: i < startSuggestions.length - 1 ? '1px solid var(--border_main)' : 'none',
+                    color: 'var(--text_main)',
+                  }}
+                  onClick={() => {
+                    setLat(parseFloat(s.lat))
+                    setLng(parseFloat(s.lon))
+                    setLocationName(s.display_name.split(',')[0])
+                    setStartQuery('')
+                    setStartSuggestions([])
+                  }}
+                >
+                  <span className="font-medium">{s.display_name.split(',')[0]}</span>
+                  <span className="text-xs ml-1" style={{ color: 'var(--text_sub)' }}>
+                    {s.display_name.split(',').slice(1, 3).join(',')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
 
         {lat && lng && (
           <div
@@ -246,19 +308,38 @@ export default function RoutesPage() {
         )}
       </div>
 
-      {!apiKey && (
-        <div className="card mb-4 border" style={{ borderColor: 'var(--accent)' }}>
-          <p className="text-sm font-semibold text-main mb-1">⚙️ Google Maps APIキーの設定が必要です</p>
-          <p className="text-xs text-sub">
-            地図表示にはGoogle Maps APIキーが必要です。<br />
-            <code className="text-xs bg-lv3 px-1 rounded">.env.local</code> に{' '}
-            <code className="text-xs bg-lv3 px-1 rounded">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> を設定してください。<br />
-            コース情報（歩数・距離・カロリー）はAPIキーなしでも確認できます。
-          </p>
-        </div>
+      {/* タブ切り替え */}
+      <div className="flex gap-2 mb-4 overflow-x-auto">
+        {([
+          { key: 'course', label: '🚶 コース' },
+          { key: 'cafe', label: '☕ カフェ' },
+          { key: 'destination', label: '🗺 目的地' },
+        ] as Array<{ key: TabKey; label: string }>).map(t => {
+          const isActive = activeTab === t.key
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setActiveTab(t.key)}
+              className="text-sm font-medium px-4 py-2 rounded-full whitespace-nowrap"
+              style={{
+                backgroundColor: isActive ? 'var(--theme)' : 'var(--bg_lv3)',
+                color: isActive ? 'var(--theme_text)' : 'var(--text_main)',
+                border: '1px solid var(--border_main)',
+              }}
+            >
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {activeTab === 'cafe' && <CafeTab lat={lat} lng={lng} />}
+      {activeTab === 'destination' && (
+        <DestinationTab originLat={lat} originLng={lng} originName={locationName} />
       )}
 
-      {!lat ? (
+      {activeTab === 'course' && (!lat ? (
         <div className="text-center py-12 text-sub">
           <p className="text-4xl mb-3">📍</p>
           <p className="text-sm">スタート地点を設定してコースを確認しましょう</p>
@@ -344,11 +425,13 @@ export default function RoutesPage() {
             </div>
           )}
         </>
-      )}
+      ))}
 
-      <div className="mt-4 text-xs text-sub2 text-center">
-        ※ 歩数・消費カロリーは一般女性（体重55kg・歩幅75cm）を基準とした目安です
-      </div>
+      {activeTab === 'course' && (
+        <div className="mt-4 text-xs text-sub2 text-center">
+          ※ 歩数・消費カロリーは一般女性（体重55kg・歩幅75cm）を基準とした目安です
+        </div>
+      )}
     </div>
   )
 }

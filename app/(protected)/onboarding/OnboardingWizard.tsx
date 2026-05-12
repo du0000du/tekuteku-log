@@ -21,7 +21,6 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
   const router = useRouter()
   const [step, setStep] = useState<Step>(1)
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<'idle' | 'ok' | 'error'>('idle')
   const [copied, setCopied] = useState(false)
 
@@ -41,9 +40,8 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
   async function saveProfile() {
     if (!form.display_name.trim()) return
     setSaving(true)
-    setSaveError(null)
     const supabase = createClient()
-    const { error } = await supabase.from('tekuteku_users').update({
+    await supabase.from('tekuteku_users').update({
       display_name:   form.display_name.trim(),
       gender:         form.gender,
       height_cm:      form.height_cm ? Number(form.height_cm) : null,
@@ -53,10 +51,6 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
       updated_at:     new Date().toISOString(),
     }).eq('id', userId)
     setSaving(false)
-    if (error) {
-      setSaveError('保存に失敗しました。もう一度お試しください。')
-      return
-    }
     setStep(2)
   }
 
@@ -192,11 +186,8 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
               </div>
             </div>
 
-            {saveError && (
-              <p className="text-xs mt-4" style={{ color: 'var(--neg)' }}>{saveError}</p>
-            )}
             <button
-              className="btn btn-primary w-full mt-3"
+              className="btn btn-primary w-full mt-6"
               onClick={saveProfile}
               disabled={saving || !form.display_name.trim()}
             >

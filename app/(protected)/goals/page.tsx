@@ -21,13 +21,21 @@ function daysInMonth(year: number, monthIdx0: number): number {
   return new Date(year, monthIdx0 + 1, 0).getDate()
 }
 
+function toLocalDateStr(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 function mondayOfCurrentWeek(): string {
-  const now = new Date()
-  const day = now.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  const monday = new Date(now)
-  monday.setDate(now.getDate() + diff)
-  return monday.toISOString().split('T')[0]
+  const today = new Date()
+  const day = today.getDay()
+  const diffToMonday = day === 0 ? -6 : 1 - day
+  const startOfWeek = new Date(today)
+  startOfWeek.setDate(today.getDate() + diffToMonday)
+  startOfWeek.setHours(0, 0, 0, 0)
+  return toLocalDateStr(startOfWeek)
 }
 
 function buildPastMonths(count: number) {
