@@ -32,7 +32,10 @@ export async function GET(request: Request) {
           return NextResponse.redirect(`${getBaseUrl(request)}/onboarding`)
         }
       }
-      return NextResponse.redirect(`${getBaseUrl(request)}${next}`)
+      // next パラメータは許可パスのみに制限（オープンリダイレクト対策）
+      const ALLOWED_NEXT = ['/dashboard', '/onboarding', '/settings', '/steps', '/goals', '/nutrition', '/routes']
+      const safeNext = ALLOWED_NEXT.includes(next) ? next : '/dashboard'
+      return NextResponse.redirect(`${getBaseUrl(request)}${safeNext}`)
     }
     console.error('[auth/callback] exchangeCodeForSession error:', error.message)
     return NextResponse.redirect(
