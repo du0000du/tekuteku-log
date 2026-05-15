@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { MonthProgressChart } from './MonthProgressChart'
 
 type MonthDiffRow = {
   year: number
@@ -66,6 +67,7 @@ export default function GoalsPage() {
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState('')
   const [monthDiffs, setMonthDiffs] = useState<MonthDiffRow[]>([])
+  const [currentMonthLogs, setCurrentMonthLogs] = useState<{ log_date: string; step_count: number }[]>([])
 
   const weeklyGoal  = dailyGoal * 7
   const monthlyGoal = dailyGoal * daysInCurrentMonth()
@@ -90,8 +92,9 @@ export default function GoalsPage() {
       setWeekSteps(w?.reduce((s, l) => s + l.step_count, 0) ?? 0)
 
       const monthStart = new Date(); monthStart.setDate(1)
-      const { data: m } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).gte('log_date', monthStart.toISOString().split('T')[0])
+      const { data: m } = await supabase.from('tekuteku_step_logs').select('log_date, step_count').eq('user_id', user.id).gte('log_date', monthStart.toISOString().split('T')[0])
       setMonthSteps(m?.reduce((s, l) => s + l.step_count, 0) ?? 0)
+      setCurrentMonthLogs(m ?? [])
 
       // 過去6ヶ月分の月別実績集計
       const months = buildPastMonths(6)
@@ -300,6 +303,14 @@ export default function GoalsPage() {
           <GoalCard label="今週の目標" current={weekSteps} goal={weeklyGoal} emoji="📅" />
           <GoalCard label="今月の目標" current={monthSteps} goal={monthlyGoal} emoji="🗓️" />
 
+          {/* 月次歩数進捗チャート */}
+          <MonthProgressChart
+            logs={currentMonthLogs}
+            dailyGoal={dailyGoal}
+            year={today.getFullYear()}
+            month={today.getMonth()}
+          />
+
           {/* 今月末の達成ペース予測 */}
           <div className="card mb-3">
             <p className="text-xs text-sub mb-1">📈 このペースだと今月末の予測</p>
@@ -318,7 +329,7 @@ export default function GoalsPage() {
             {monthDiffs.length === 0 ? (
               <div className="card text-center text-sm text-sub py-6">データがありません</div>
             ) : (
-              monthDiffs.map(row => <MonthDiffCard key={row.key} row={row} />)
+                       monthDiffs.map(row => <MonthDiffCard key={row.key} row={row} />)
             )}
           </div>
         </>
