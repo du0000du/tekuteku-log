@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 
-// anon key で十分（RPC関数が SECURITY DEFINER で RLS を迂回する）
+// anon key で十分（sync_steps_by_token が DB 側でトークンを検証する）
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -13,13 +13,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const token = authHeader.slice(7).trim()
-
-  // api_token からユーザーIDを取得（SECURITY DEFINER RPC）
-  const { data: userId, error: rpcErr } = await supabase.rpc(
-    'get_user_id_by_api_token',
-    { p_token: token },
-  )
-  if (rpcErr || !userId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
     return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
   }
 
@@ -43,13 +37,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'log_date must be YYYY-MM-DD' }, { status: 400 })
   }
 
-  // 同日は上書き（UPSERT）— SECURITY DEFINER RPC で RLS を迂回
-  const { error: upsertErr } = await supabase.rpc('upsert_step_log', {
-    p_user_id:    userId,
+  // トークン検証と書き込みを DB 側で一体化（sync_steps_by_token）。
+  // 旧 get_user_id_by_api_token + upsert_step_log は user_id だけで書き込めたため廃止。
+  const { error: upsertErr } = await supabase.rpc('sync_steps_by_token', {
+    p_token:      token,
     p_log_date:   log_date,
     p_step_count: step_count,
   })
 
+  if (upsertErr?.message?.includes('Unauthorized')) {
+    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
+  }
+  if (upsertErr?.message?.startsWith('invalid ')) {
+    return NextResponse.json({ error: upsertErr.message }, { status: 400 })
+  }
   if (upsertErr) {
     return NextResponse.json({ error: 'Database error' }, { status: 500 })
   }
