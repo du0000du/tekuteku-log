@@ -98,7 +98,7 @@ export function WeeklyTrendChart() {
             />
             <Tooltip
               contentStyle={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)', borderRadius: 12, fontSize: 12 }}
-              formatter={(v: number | null) => v == null ? ['—', ''] : [`${v.toLocaleString()}歩`, '']}
+              formatter={(v) => v == null ? ['—', ''] : [`${Number(v).toLocaleString()}歩`, '']}
             />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line
