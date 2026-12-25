@@ -1,8 +1,8 @@
 'use client'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import CafeTab from './CafeTab'
-import DestinationTab from './DestinationTab'
+import DestinationTab, { destinationPatternKey, type DestinationPattern } from './DestinationTab'
 
 declare global {
   interface Window {
@@ -13,6 +13,7 @@ declare global {
 
 type RouteKind = 'triangle-r' | 'triangle-l' | 'roundtrip'
 type TabKey = 'course' | 'cafe' | 'destination' | 'saved'
+type SortOrder = 'newest' | 'oldest'
 
 type SavedRoute = {
   id: string
@@ -43,6 +44,20 @@ type BaseCourse = {
   baseDistance: number
   baseSteps: number
   baseCalories: number
+}
+
+type CafeInput = {
+  id: number
+  lat: number
+  lon: number
+  tags: Record<string, string>
+}
+
+type DestinationInput = {
+  id: number
+  lat: number
+  lng: number
+  name: string
 }
 
 const BASE_COURSES: BaseCourse[] = [
@@ -125,6 +140,32 @@ function buildEmbedWaypoints(lat: number, lng: number, course: Course, kind: Rou
   return `${p1.lat},${p1.lng}|${p2.lat},${p2.lng}`
 }
 
+// 保存済みからカフェID / 目的地パターンキーを抽出
+function deriveSavedCafeIds(routes: SavedRoute[]): Set<number> {
+  const ids = new Set<number>()
+  for (const r of routes) {
+    const wp = r.waypoints
+    if (Array.isArray(wp) && wp.length > 0 && typeof wp[0]?.cafeId === 'number') {
+      ids.add(wp[0].cafeId)
+    }
+  }
+  return ids
+}
+
+function deriveSavedPatternKeys(routes: SavedRoute[]): Set<string> {
+  const keys = new Set<string>()
+  for (const r of routes) {
+    const wp = r.waypoints
+    if (wp && typeof wp === 'object' && !Array.isArray(wp) && wp.kind === 'destination') {
+      // 名前は編集できるため、判定には使わない
+      if (typeof wp.destinationId === 'number' && typeof wp.variant === 'string') {
+        keys.add(destinationPatternKey(wp.destinationId, wp.variant))
+      }
+    }
+  }
+  return keys
+}
+
 export default function RoutesPage() {
   const [lat, setLat] = useState<number | null>(null)
   const [lng, setLng] = useState<number | null>(null)
@@ -140,6 +181,13 @@ export default function RoutesPage() {
   const [startSearching, setStartSearching] = useState(false)
   const [savedRoutes, setSavedRoutes] = useState<SavedRoute[]>([])
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [savingCafeId, setSavingCafeId] = useState<number | null>(null)
+  const [savingPatternKey, setSavingPatternKey] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingName, setEditingName] = useState('')
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const courses = useMemo<Course[]>(
     () =>
@@ -168,6 +216,7 @@ export default function RoutesPage() {
       const sb = createClient()
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return
+      setUserId(user.id)
       const { data } = await sb
         .from('tekuteku_saved_routes')
         .select('*')
@@ -177,6 +226,9 @@ export default function RoutesPage() {
     }
     loadSaved()
   }, [])
+
+  const savedCafeIds = useMemo(() => deriveSavedCafeIds(savedRoutes), [savedRoutes])
+  const savedPatternKeys = useMemo(() => deriveSavedPatternKeys(savedRoutes), [savedRoutes])
 
   const findSaved = (duration: number, kind: RouteKind): SavedRoute | undefined => {
     if (lat == null || lng == null) return undefined
@@ -229,11 +281,154 @@ export default function RoutesPage() {
     }
   }
 
+  // カフェ保存のトグル
+  const onToggleSaveCafe = useCallback(async (cafe: CafeInput, distanceM: number, mapsUrl: string) => {
+    if (lat == null || lng == null) return
+    if (savingCafeId === cafe.id) return
+    setSavingCafeId(cafe.id)
+    try {
+      const sb = createClient()
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      const existing = savedRoutes.find(r => {
+        const wp = r.waypoints
+        return Array.isArray(wp) && wp.length > 0 && wp[0]?.cafeId === cafe.id
+      })
+      if (existing) {
+        await sb.from('tekuteku_saved_routes').delete().eq('id', existing.id)
+        setSavedRoutes(rs => rs.filter(r => r.id !== existing.id))
+      } else {
+        const payload = {
+          user_id: user.id,
+          name: cafe.tags?.name ?? 'カフェ',
+          duration_min: Math.round((distanceM * 2) / 0.75 / 100),
+          start_lat: lat,
+          start_lng: lng,
+          waypoints: [{ lat: cafe.lat, lon: cafe.lon, cafeId: cafe.id }],
+          maps_url: mapsUrl,
+        }
+        const { data } = await sb
+          .from('tekuteku_saved_routes')
+          .insert(payload)
+          .select()
+          .single()
+        if (data) setSavedRoutes(rs => [data as SavedRoute, ...rs])
+      }
+    } finally {
+      setSavingCafeId(null)
+    }
+  }, [lat, lng, savedRoutes, savingCafeId])
+
+  // 目的地パターン保存のトグル
+  const onToggleSaveDestPattern = useCallback(
+    async (destination: DestinationInput, pattern: DestinationPattern) => {
+      if (lat == null || lng == null) return
+      const key = destinationPatternKey(destination.id, pattern.waypoints.variant)
+      if (savingPatternKey === key) return
+      setSavingPatternKey(key)
+      try {
+        const sb = createClient()
+        const { data: { user } } = await sb.auth.getUser()
+        if (!user) return
+        const existing = savedRoutes.find(r => {
+          const wp = r.waypoints
+          if (!wp || typeof wp !== 'object' || Array.isArray(wp)) return false
+          return wp.kind === 'destination'
+            && wp.destinationId === destination.id
+            && wp.variant === pattern.waypoints.variant
+        })
+        if (existing) {
+          await sb.from('tekuteku_saved_routes').delete().eq('id', existing.id)
+          setSavedRoutes(rs => rs.filter(r => r.id !== existing.id))
+        } else {
+          // 目的地名は長すぎることがあるので先頭部のみ
+          const destShortName = destination.name.split(',')[0]
+          const payload = {
+            user_id: user.id,
+            name: `${destShortName} - ${pattern.label}`,
+            duration_min: pattern.durationMin,
+            start_lat: lat,
+            start_lng: lng,
+            waypoints: pattern.waypoints,
+            maps_url: pattern.url,
+          }
+          const { data } = await sb
+            .from('tekuteku_saved_routes')
+            .insert(payload)
+            .select()
+            .single()
+          if (data) setSavedRoutes(rs => [data as SavedRoute, ...rs])
+        }
+      } finally {
+        setSavingPatternKey(null)
+      }
+    },
+    [lat, lng, savedRoutes, savingPatternKey]
+  )
+
   const deleteSaved = async (id: string) => {
     const sb = createClient()
     await sb.from('tekuteku_saved_routes').delete().eq('id', id)
     setSavedRoutes(rs => rs.filter(r => r.id !== id))
   }
+
+  const beginEdit = (route: SavedRoute) => {
+    setEditingId(route.id)
+    setEditingName(route.name ?? '')
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditingName('')
+  }
+
+  const saveEditedName = async (id: string) => {
+    const trimmed = editingName.trim()
+    if (!trimmed) {
+      cancelEdit()
+      return
+    }
+    const sb = createClient()
+    const { data } = await sb
+      .from('tekuteku_saved_routes')
+      .update({ name: trimmed })
+      .eq('id', id)
+      .select()
+      .single()
+    if (data) {
+      setSavedRoutes(rs => rs.map(r => (r.id === id ? (data as SavedRoute) : r)))
+    }
+    cancelEdit()
+  }
+
+  const handleLongPressStart = (route: SavedRoute) => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
+    longPressTimerRef.current = setTimeout(() => {
+      beginEdit(route)
+      longPressTimerRef.current = null
+    }, 500)
+  }
+
+  const handleLongPressEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
+  }, [])
+
+  const sortedSavedRoutes = useMemo(() => {
+    const copy = [...savedRoutes]
+    copy.sort((a, b) => {
+      const at = new Date(a.created_at).getTime()
+      const bt = new Date(b.created_at).getTime()
+      return sortOrder === 'newest' ? bt - at : at - bt
+    })
+    return copy
+  }, [savedRoutes, sortOrder])
 
   useEffect(() => {
     if (!startQuery.trim() || startQuery.length < 2) {
@@ -400,7 +595,7 @@ export default function RoutesPage() {
           { key: 'course', label: '🚶 コース' },
           { key: 'cafe', label: '☕ カフェ' },
           { key: 'destination', label: '🗺 目的地' },
-          { key: 'saved', label: `❤️ 保存済み${savedRoutes.length > 0 ? `（${savedRoutes.length}）` : ''}` },
+          { key: 'saved', label: `❤️ 保存済み${savedRoutes.length > 0 ? `(${savedRoutes.length})` : ''}` },
         ] as Array<{ key: TabKey; label: string }>).map(t => {
           const isActive = activeTab === t.key
           return (
@@ -421,9 +616,24 @@ export default function RoutesPage() {
         })}
       </div>
 
-      {activeTab === 'cafe' && <CafeTab lat={lat} lng={lng} />}
+      {activeTab === 'cafe' && (
+        <CafeTab
+          lat={lat}
+          lng={lng}
+          savedCafeIds={savedCafeIds}
+          onToggleSave={onToggleSaveCafe}
+          saving={savingCafeId}
+        />
+      )}
       {activeTab === 'destination' && (
-        <DestinationTab originLat={lat} originLng={lng} originName={locationName} />
+        <DestinationTab
+          originLat={lat}
+          originLng={lng}
+          originName={locationName}
+          savedPatterns={savedPatternKeys}
+          onToggleSave={onToggleSaveDestPattern}
+          saving={savingPatternKey}
+        />
       )}
 
       {activeTab === 'saved' && (
@@ -433,44 +643,127 @@ export default function RoutesPage() {
             <p className="text-sm">気に入ったコースの ❤️ をタップすると、ここに保存されます</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {savedRoutes.map(r => (
-              <div key={r.id} className="card">
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-main">{r.name || '保存したコース'}</p>
-                    <p className="text-xs text-sub mt-0.5">
-                      {r.start_lat != null && r.start_lng != null && (
-                        <>📍 {r.start_lat.toFixed(4)}, {r.start_lng.toFixed(4)}</>
-                      )}
-                    </p>
-                    <p className="text-xs text-sub2 mt-0.5">
-                      {new Date(r.created_at).toLocaleDateString('ja-JP')} に保存
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteSaved(r.id)}
-                    aria-label="削除"
-                    className="text-lg leading-none shrink-0"
-                    title="削除"
-                  >
-                    🗑️
-                  </button>
-                </div>
-                {r.maps_url && (
-                  <a
-                    href={r.maps_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 w-full text-center block text-xs py-1.5 rounded-lg font-medium"
-                    style={{ backgroundColor: 'var(--theme)', color: 'white' }}
-                  >
-                    Google Mapsで開く 🗺️
-                  </a>
-                )}
+          <div>
+            {/* ソート切り替え */}
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs text-sub">{savedRoutes.length}件保存中・長押しで名前を編集</p>
+              <div
+                className="flex p-1 rounded-2xl"
+                style={{ backgroundColor: 'var(--bg_lv3)' }}
+              >
+                {(['newest', 'oldest'] as SortOrder[]).map(opt => {
+                  const active = sortOrder === opt
+                  const label = opt === 'newest' ? '新しい順' : '古い順'
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setSortOrder(opt)}
+                      className="px-3 py-1 rounded-xl text-xs font-medium transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--bg_lv1)' : 'transparent',
+                        color: active ? 'var(--theme)' : 'var(--text_sub)',
+                      }}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
               </div>
-            ))}
+            </div>
+            <div className="space-y-3">
+              {sortedSavedRoutes.map(r => {
+                const isEditing = editingId === r.id
+                return (
+                  <div key={r.id} className="card">
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <div className="min-w-0 flex-1">
+                        {isEditing ? (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              className="input flex-1 text-sm"
+                              value={editingName}
+                              onChange={e => setEditingName(e.target.value)}
+                              autoFocus
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  saveEditedName(r.id)
+                                } else if (e.key === 'Escape') {
+                                  cancelEdit()
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => saveEditedName(r.id)}
+                              className="text-xs px-2 py-1 rounded-lg font-medium shrink-0"
+                              style={{ backgroundColor: 'var(--theme)', color: 'var(--theme_text)' }}
+                            >
+                              保存
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEdit}
+                              className="text-xs px-2 py-1 rounded-lg font-medium shrink-0 text-sub"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p
+                              className="text-sm font-bold text-main select-none"
+                              onMouseDown={() => handleLongPressStart(r)}
+                              onMouseUp={handleLongPressEnd}
+                              onMouseLeave={handleLongPressEnd}
+                              onTouchStart={() => handleLongPressStart(r)}
+                              onTouchMove={handleLongPressEnd}
+                              onTouchEnd={handleLongPressEnd}
+                              onTouchCancel={handleLongPressEnd}
+                              title="長押しで名前を編集"
+                            >
+                              {r.name || '保存したコース'}
+                            </p>
+                            <p className="text-xs text-sub mt-0.5">
+                              {r.start_lat != null && r.start_lng != null && (
+                                <>📍 {r.start_lat.toFixed(4)}, {r.start_lng.toFixed(4)}</>
+                              )}
+                            </p>
+                            <p className="text-xs text-sub2 mt-0.5">
+                              {new Date(r.created_at).toLocaleDateString('ja-JP')} に保存
+                            </p>
+                          </>
+                        )}
+                      </div>
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => deleteSaved(r.id)}
+                          aria-label="削除"
+                          className="text-lg leading-none shrink-0"
+                          title="削除"
+                        >
+                          🗑️
+                        </button>
+                      )}
+                    </div>
+                    {!isEditing && r.maps_url && (
+                      <a
+                        href={r.maps_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 w-full text-center block text-xs py-1.5 rounded-lg font-medium"
+                        style={{ backgroundColor: 'var(--theme)', color: 'white' }}
+                      >
+                        Google Mapsで開く 🗺️
+                      </a>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )
       )}
