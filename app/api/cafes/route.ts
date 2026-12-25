@@ -56,13 +56,19 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const lat = searchParams.get('lat')
   const lng = searchParams.get('lng')
+  const distanceParam = searchParams.get('distance')
 
   if (!lat || !lng) {
     return NextResponse.json({ error: 'lat/lng required' }, { status: 400 })
   }
 
+  // 距離は 1000 / 2000 / 4000 のみ許可（デフォルト 4000m）
+  const allowed = new Set([1000, 2000, 4000])
+  const parsedDistance = distanceParam ? parseInt(distanceParam, 10) : 4000
+  const distance = allowed.has(parsedDistance) ? parsedDistance : 4000
+
   // node のみ（way unionは公開Overpassインスタンスで頻繁にタイムアウトするため）
-  const query = `[out:json][timeout:15];node["amenity"="cafe"](around:4000,${lat},${lng});out body 15;`
+  const query = `[out:json][timeout:15];node["amenity"="cafe"](around:${distance},${lat},${lng});out body 15;`
 
   const diag: Array<{ mirror: string; status?: number; ms: number; error?: string }> = []
 
