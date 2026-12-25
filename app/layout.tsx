@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: 'てくてくlog',
   description: '歩数管理・散歩コース提案・栄養管理をまとめてサポート',
   manifest: '/manifest.json',
+  appleWebApp: { title: 'てくてくlog' },
 }
 
 export const viewport: Viewport = {
