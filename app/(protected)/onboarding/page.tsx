@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { OnboardingWizard } from './OnboardingWizard'
 
@@ -14,17 +13,9 @@ export default async function OnboardingPage() {
     .eq('id', user.id)
     .single()
 
-  // プロフィール設定済みなら cookie をセットしてダッシュボードへ
-  if (profile?.display_name) {
-    const cookieStore = await cookies()
-    cookieStore.set('tekuteku_onboarding', '1', {
-      maxAge: 60 * 60 * 24 * 365,
-      path: '/',
-      httpOnly: true,
-      sameSite: 'lax',
-    })
-    redirect('/dashboard')
-  }
+  // プロフィール設定済みなら完了 cookie を付けてダッシュボードへ。
+  // ページ内では cookie を書き込めないため、API 経由で設定する。
+  if (profile?.display_name) redirect('/api/complete-onboarding')
 
   return (
     <OnboardingWizard
