@@ -24,7 +24,7 @@ GitHub がコードの正本。ローカルPCのフォルダには依存しな�
 - **本番URL**: https://app-du0000dus-projects.vercel.app （iPhoneのショートカットもこのURLに送信しているため変更しない）
 - **Vercel**: `du0000dus-projects/app`（`prj_RRoCqITfQ0tEI9bRWjD2TCeAJQXu`）
 - **Supabase**: `gankicjpcfmiarmhzeqs`
-- **スタック**: Next.js 14 App Router / Supabase / Tailwind CSS / Recharts
+- **スタック**: Next.js 15 App Router / Supabase / Tailwind CSS / Recharts
 - **認証**: Google OAuth（Supabase Auth）
 
 ## セットアップ
