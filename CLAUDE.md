@@ -10,6 +10,8 @@ GitHub がコードの正本。ローカルPCのフォルダには依存しな�
 4. 植松さんがスマホでプレビューを確認し、承認する
 5. `master` にマージ → 本番へ自動デプロイ
 
+毎週の改善の回し方・承認の取り方・公開前の確認は `docs/運用フロー.md`。
+
 ## 鉄則
 
 - **承認前に `master` へマージしない・直接 push しない。** マージした時点で本番に公開される
@@ -46,6 +48,9 @@ NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co NEXT_PUBLIC_SUPABASE_ANON_K
 | `bg-accent` / `text-accent` | アクセントカラー |
 | `text-pos` / `text-neg` | 良い / 悪い |
 | `border-border-main` | ボーダー |
+| `text-on-theme` | テーマ色の上に置く文字（白とは限らない） |
+
+テーマは6種類。追加するときは `lib/themes.ts` と `app/globals.css` の両方に足し、`node scripts/check-contrast.mjs` を通す。
 
 ## ファイルマップ
 
@@ -54,4 +59,6 @@ NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co NEXT_PUBLIC_SUPABASE_ANON_K
 - `app/api/cafes/` — 周辺カフェ検索（OpenStreetMap）
 - `app/guide/`・`app/system-design/` — ログイン不要の公開ページ
 - `middleware.ts` — ログインとオンボーディングの誘導
-- `docs/` — 要件定義・技術設計・ロードマップ・改修案
+- `lib/health-data.ts` — 歩数・目標・名前の共通の取得元（ホーム・歩数・目標が使い回す）
+- `lib/date.ts` — 日付の計算（端末の時刻で判定。`toISOString()` で「今日」を作らない）
+- `docs/` — 運用フロー・要件定義・技術設計・ロードマップ・改修案
