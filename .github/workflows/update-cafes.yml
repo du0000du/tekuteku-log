@@ -6,9 +6,6 @@ on:
   schedule:
     - cron: '23 18 1 * *'
   workflow_dispatch:
-  push:
-    branches: [perf/cafe-search]
-    paths: [scripts/update-cafes.mjs]
 
 permissions:
   contents: write
@@ -30,7 +27,7 @@ jobs:
           if git diff --quiet -- data && [ -z "$(git ls-files --others --exclude-standard data)" ]; then echo "変更なし"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ "$GITHUB_REF_NAME" = "master" ]; then git checkout -B data/cafes; fi
           git add data
           git commit -m "data: カフェデータを更新"
-          git push --force-with-lease origin HEAD 2>/dev/null || git push --force origin HEAD
+          # data/cafes は毎回作り直す作業用ブランチ。master には触らない
+          git push --force origin HEAD:refs/heads/data/cafes

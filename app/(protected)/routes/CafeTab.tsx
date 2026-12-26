@@ -156,17 +156,8 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
           const distanceM = distanceKm * 1000
           const steps = Math.round((distanceM / 0.75) * 2)
           const minutes = Math.round((distanceM / 80) * 2)
-          const name = cafe.tags.name || '名前不明'
-          const stars = cafe.tags.stars || cafe.tags['star_rating'] || null
-          const address =
-            areas[cafe.id] ||
-            [
-              cafe.tags['addr:city'],
-              cafe.tags['addr:suburb'] || cafe.tags['addr:district'] || cafe.tags['addr:quarter'],
-            ]
-              .filter(Boolean)
-              .join(' ') ||
-            null
+          const name = cafe.tags.name
+          const address = areas[cafe.id] || null
           const url = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${cafe.lat},${cafe.lon}&travelmode=walking`
           const zoom = 17
           const { x: tileX, y: tileY } = lonLatToTile(cafe.lat, cafe.lon, zoom)
@@ -198,14 +189,6 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
               <div className="flex items-start justify-between mb-2 gap-2">
                 <p className="text-sm font-bold text-main flex-1 min-w-0">{name}</p>
                 <div className="flex items-center gap-2 shrink-0">
-                  {stars && (
-                    <span
-                      className="text-xs px-1.5 py-0.5 rounded-full font-medium"
-                      style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--theme)' }}
-                    >
-                      ⭐ {stars}
-                    </span>
-                  )}
                   <button
                     type="button"
                     aria-label={isSaved ? 'お気に入りから削除' : 'お気に入りに保存'}

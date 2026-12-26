@@ -2,7 +2,7 @@ export type Cafe = {
   id: number
   lat: number
   lon: number
-  tags: Record<string, string>
+  tags: { name: string; opening_hours?: string }
 }
 
 export const CAFE_GRID_DEG = 0.005 // 約500m。近い場所からの検索で結果を使い回すための丸め幅
@@ -60,7 +60,13 @@ export function fetchCafes(lat: number, lng: number): Promise<Cafe[]> {
   if (hit) return hit
   const p = fetch(`/api/cafes?lat=${toGrid(lat)}&lng=${toGrid(lng)}`).then(async res => {
     if (!res.ok) throw new Error(`api error ${res.status}`)
-    return ((await res.json()).elements ?? []) as Cafe[]
+    const items: [number, number, number, string, string?][] = (await res.json()).items ?? []
+    return items.map(([id, la, lo, name, hours]) => ({
+      id,
+      lat: la,
+      lon: lo,
+      tags: hours ? { name, opening_hours: hours } : { name },
+    }))
   })
   cafeCache.set(key, p)
   p.catch(() => cafeCache.delete(key)) // 失敗は残さず、再試行できるようにする
