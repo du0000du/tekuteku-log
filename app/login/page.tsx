@@ -15,6 +15,13 @@ function GoogleSvg() {
   )
 }
 
+// 表示する文言は固定する（URL の文字列をそのまま画面に出さない）
+const ERROR_MESSAGES: Record<string, string> = {
+  cancelled: 'ログインがキャンセルされました。',
+  expired: 'ログインの有効期限が切れました。もう一度お試しください。',
+  failed: 'ログインに失敗しました。もう一度お試しください。',
+}
+
 function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -23,7 +30,7 @@ function LoginForm() {
 
   useEffect(() => {
     const error = searchParams.get('error')
-    if (error) setAuthError(decodeURIComponent(error))
+    if (error) setAuthError(ERROR_MESSAGES[error] ?? ERROR_MESSAGES.failed)
   }, [searchParams])
 
   const handleGoogleLogin = async () => {
@@ -36,7 +43,8 @@ function LoginForm() {
       },
     })
     if (error) {
-      setAuthError(error.message)
+      console.error('[login]', error.message)
+      setAuthError(ERROR_MESSAGES.failed)
       setLoading(false)
     }
   }
@@ -49,9 +57,8 @@ function LoginForm() {
       </p>
 
       {authError && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm text-center">
-          ログインに失敗しました。もう一度お試しください。
-          <div className="text-xs text-red-400 mt-1 break-all">{authError}</div>
+        <div role="alert" className="mb-4 p-3 rounded-xl text-neg text-sm text-center bg-lv3 border border-neg">
+          {authError}
         </div>
       )}
 

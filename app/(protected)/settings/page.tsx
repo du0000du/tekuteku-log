@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [userId, setUserId] = useState('')
   const [apiToken, setApiToken] = useState('')
   const [copied, setCopied] = useState(false)
+  const [showToken, setShowToken] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
   const [email, setEmail] = useState('')
 
@@ -169,13 +170,21 @@ export default function SettingsPage() {
       {/* APIトークン */}
       <div className="card mb-4">
         <h2 className="text-sm font-semibold text-main mb-1">iOSショートカット用 APIトークン</h2>
-        <p className="text-xs text-sub mb-3">このトークンをiOSショートカットに貼り付けると歩数を同期できます</p>
+        <p className="text-xs text-sub mb-3">このトークンをiOSショートカットに貼り付けると歩数を同期できます。知られると歩数を書き換えられるため、人に見せないでください</p>
         <div
           className="rounded-xl p-3 font-mono text-xs break-all mb-3"
           style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)' }}
         >
-          {apiToken || '—'}
+          {!apiToken ? '—' : showToken ? apiToken : `${'•'.repeat(12)}${apiToken.slice(-4)}`}
         </div>
+        <button
+          type="button"
+          className="text-xs text-sub underline mb-3"
+          onClick={() => setShowToken(v => !v)}
+          disabled={!apiToken}
+        >
+          {showToken ? 'トークンを隠す' : 'トークンを表示'}
+        </button>
         <div className="flex gap-2">
           <button className="btn btn-secondary flex-1 text-xs" onClick={handleCopyToken} disabled={!apiToken}>
             {copied ? 'コピーしました！' : 'トークンをコピー'}
