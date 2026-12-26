@@ -26,6 +26,6 @@ export async function GET(request: NextRequest) {
     .from('tekuteku_users')
     .select('display_name')
     .eq('id', data.user.id)
-    .single()
+    .maybeSingle()
   return go(profile?.display_name ? '/dashboard' : '/onboarding')
 }

@@ -41,7 +41,8 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
     if (!form.display_name.trim()) return
     setSaving(true)
     const supabase = createClient()
-    await supabase.from('tekuteku_users').update({
+    const { error } = await supabase.from('tekuteku_users').upsert({
+      id:             userId,
       display_name:   form.display_name.trim(),
       gender:         form.gender,
       height_cm:      form.height_cm ? Number(form.height_cm) : null,
@@ -49,8 +50,12 @@ export function OnboardingWizard({ userId, apiToken }: Props) {
       age:            form.age       ? Number(form.age)       : null,
       activity_level: form.activity_level,
       updated_at:     new Date().toISOString(),
-    }).eq('id', userId)
+    }, { onConflict: 'id' })
     setSaving(false)
+    if (error) {
+      alert('保存できませんでした。通信状況を確認して、もう一度お試しください')
+      return
+    }
     setStep(2)
   }
 
