@@ -1,52 +1,31 @@
 import { createClient } from '@/lib/supabase/server'
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
+// 戻り先はアプリ内の固定パスだけにする（URL の値から組み立てると外部サイトへ誘導されうる）
+export async function GET(request: NextRequest) {
+  const go = (path: string) => NextResponse.redirect(new URL(path, request.nextUrl.origin))
+  const { searchParams } = request.nextUrl
+
+  if (searchParams.get('error')) {
+    console.error('[auth/callback] OAuth error:', searchParams.get('error'), searchParams.get('error_description'))
+    return go(searchParams.get('error') === 'access_denied' ? '/login?error=cancelled' : '/login?error=failed')
+  }
+
   const code = searchParams.get('code')
-  const next = searchParams.get('next') ?? '/dashboard'
-  const errorParam = searchParams.get('error')
-  const errorDescription = searchParams.get('error_description')
+  if (!code) return go('/login?error=failed')
 
-  if (errorParam) {
-    console.error('[auth/callback] OAuth error:', errorParam, errorDescription)
-    const base = getBaseUrl(request)
-    return NextResponse.redirect(
-      `${base}/login?error=${encodeURIComponent(errorDescription ?? errorParam)}`
-    )
-  }
-
-  if (code) {
-    const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) {
-      // ログイン直後に display_name の有無で行き先を決める
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        const { data: profile } = await supabase
-          .from('tekuteku_users')
-          .select('display_name')
-          .eq('id', user.id)
-          .single()
-        if (!profile?.display_name) {
-          return NextResponse.redirect(`${getBaseUrl(request)}/onboarding`)
-        }
-      }
-      return NextResponse.redirect(`${getBaseUrl(request)}${next}`)
-    }
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+  if (error) {
     console.error('[auth/callback] exchangeCodeForSession error:', error.message)
-    return NextResponse.redirect(
-      `${getBaseUrl(request)}/login?error=${encodeURIComponent(error.message)}`
-    )
+    return go('/login?error=expired')
   }
 
-  return NextResponse.redirect(`${getBaseUrl(request)}/login?error=auth_callback_error`)
-}
-
-function getBaseUrl(request: Request): string {
-  const forwardedHost = request.headers.get('x-forwarded-host')
-  const forwardedProto = request.headers.get('x-forwarded-proto') ?? 'https'
-  if (forwardedHost) return `${forwardedProto}://${forwardedHost}`
-  const { origin } = new URL(request.url)
-  return origin
+  // ログイン直後に display_name の有無で行き先を決める
+  const { data: profile } = await supabase
+    .from('tekuteku_users')
+    .select('display_name')
+    .eq('id', data.user.id)
+    .single()
+  return go(profile?.display_name ? '/dashboard' : '/onboarding')
 }
