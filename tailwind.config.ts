@@ -1,7 +1,6 @@
 import type { Config } from 'tailwindcss'
 
 const config: Config = {
-  darkMode: 'class',
   content: [
     './app/**/*.{ts,tsx}',
     './lib/**/*.{ts,tsx}',
@@ -30,6 +29,7 @@ const config: Config = {
         accent: 'var(--accent)',
       },
       textColor: {
+        'on-theme': 'var(--theme_text)',
         main: 'var(--text_main)',
         sub: 'var(--text_sub)',
         sub2: 'var(--text_sub2)',

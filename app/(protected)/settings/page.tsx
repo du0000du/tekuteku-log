@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { applyTheme, currentTheme, THEMES, type ThemeId } from '@/lib/themes'
 import { clearHealthData, refreshHealthData } from '@/lib/health-data'
 
 type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active'
@@ -14,7 +15,7 @@ export default function SettingsPage() {
   const [weight, setWeight] = useState('')
   const [age, setAge] = useState('')
   const [level, setLevel] = useState<ActivityLevel>('light')
-  const [theme, setTheme] = useState('light')
+  const [theme, setTheme] = useState<ThemeId>('light')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [userId, setUserId] = useState('')
@@ -25,8 +26,7 @@ export default function SettingsPage() {
   const [email, setEmail] = useState('')
 
   useEffect(() => {
-    const t = localStorage.getItem('theme') || 'light'
-    setTheme(t)
+    setTheme(currentTheme())
     const load = async () => {
       const supabase = createClient()
       const user = (await supabase.auth.getSession()).data.session?.user
@@ -47,10 +47,9 @@ export default function SettingsPage() {
     load()
   }, [])
 
-  const handleTheme = (t: string) => {
-    setTheme(t)
-    localStorage.setItem('theme', t)
-    document.documentElement.classList.toggle('dark', t === 'dark')
+  const handleTheme = (id: ThemeId) => {
+    setTheme(id)
+    applyTheme(id)
   }
 
   const handleSave = async () => {
@@ -161,17 +160,34 @@ export default function SettingsPage() {
       {/* テーマ */}
       <div className="card mb-4">
         <h2 className="text-sm font-semibold text-main mb-3">テーマ</h2>
-        <div className="flex gap-2">
-          {[{ id: 'light', label: '☀️ ライト' }, { id: 'dark', label: '🌙 ダーク' }].map(t => (
-            <button key={t.id} onClick={() => handleTheme(t.id)}
-              className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all border ${
-                theme === t.id ? 'border-theme text-theme' : 'border-border-main text-sub'
-              }`}
-              style={{ backgroundColor: theme === t.id ? 'var(--bg_lv3)' : 'transparent' }}>
-              {t.label}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="テーマ">
+          {THEMES.map(t => {
+            const selected = theme === t.id
+            return (
+              // data-theme を付けると、このカードの中だけがそのテーマの色になる（見本）
+              <button
+                key={t.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                data-theme={t.id}
+                onClick={() => handleTheme(t.id)}
+                className={`rounded-2xl p-3 text-left bg-lv1 border-2 ${selected ? 'border-theme' : 'border-border-main'}`}
+              >
+                <span className="flex items-center justify-between text-sm font-medium text-main mb-2">
+                  <span>{t.icon} {t.label}</span>
+                  {selected && <span className="text-xs text-theme">✓ 使用中</span>}
+                </span>
+                <span className="flex gap-1.5" aria-hidden="true">
+                  <span className="h-5 flex-1 rounded-md bg-theme" />
+                  <span className="h-5 flex-1 rounded-md bg-accent" />
+                  <span className="h-5 flex-1 rounded-md bg-lv3" />
+                </span>
+              </button>
+            )
+          })}
         </div>
+        <p className="text-xs text-sub mt-3">この端末にだけ保存されます</p>
       </div>
 
       {/* APIトークン */}

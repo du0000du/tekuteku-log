@@ -92,9 +92,9 @@ export default function NutritionPage() {
   }
 
   const pieData = [
-    { name: 'タンパク質', value: pfc.protein * 4, g: pfc.protein, color: '#f43f5e' },
-    { name: '脂質', value: pfc.fat * 9, g: pfc.fat, color: '#f97316' },
-    { name: '炭水化物', value: pfc.carbs * 4, g: pfc.carbs, color: '#fb923c' },
+    { name: 'タンパク質', value: pfc.protein * 4, g: pfc.protein, color: 'var(--theme)' },
+    { name: '脂質', value: pfc.fat * 9, g: pfc.fat, color: 'var(--accent)' },
+    { name: '炭水化物', value: pfc.carbs * 4, g: pfc.carbs, color: 'var(--pos)' },
   ]
 
   if (!loaded) return <LoadState error={false} />

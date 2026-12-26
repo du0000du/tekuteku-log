@@ -30,7 +30,7 @@ export function Nav() {
                 href={item.href}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-theme text-white'
+                    ? 'bg-theme text-on-theme'
                     : 'text-sub hover:bg-lv3'
                 }`}
               >
