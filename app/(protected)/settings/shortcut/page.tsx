@@ -17,11 +17,13 @@ export default function ShortcutSetupPage() {
   const [tab, setTab] = useState<TabKey>('daily')
   const [apiToken, setApiToken] = useState('')
   const [copied, setCopied] = useState(false)
+  const [appUrl, setAppUrl] = useState('')
 
   useEffect(() => {
+    setAppUrl(window.location.origin)
     const load = async () => {
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = (await supabase.auth.getSession()).data.session?.user
       if (!user) return
       const { data } = await supabase
         .from('tekuteku_users')
@@ -40,7 +42,6 @@ export default function ShortcutSetupPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const appUrl = typeof window !== 'undefined' ? window.location.origin : ''
 
   return (
     <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">

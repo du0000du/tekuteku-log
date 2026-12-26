@@ -1,7 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { LoadState } from '../_components/LoadState'
+
+const PfcChart = dynamic(() => import('./PfcChart').then(m => m.PfcChart), { ssr: false, loading: () => <div style={{ height: 160 }} /> })
 
 type Mode = 'loss' | 'maintain' | 'gain'
 type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active'
@@ -61,7 +64,7 @@ export default function NutritionPage() {
   useEffect(() => {
     const load = async () => {
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = (await supabase.auth.getSession()).data.session?.user
       if (!user) return
       const { data } = await supabase.from('tekuteku_users').select('gender,height_cm,weight_kg,age,activity_level').eq('id', user.id).single()
       if (data) {
@@ -94,7 +97,7 @@ export default function NutritionPage() {
     { name: '炭水化物', value: pfc.carbs * 4, g: pfc.carbs, color: '#fb923c' },
   ]
 
-  if (!loaded) return <div className="flex items-center justify-center h-screen"><div className="text-sub text-sm">読み込み中...</div></div>
+  if (!loaded) return <LoadState error={false} />
 
   return (
     <div className="px-4 py-6 max-w-2xl mx-auto">
@@ -161,14 +164,7 @@ export default function NutritionPage() {
             </div>
 
             {/* PFC円グラフ */}
-            <ResponsiveContainer width="100%" height={160}>
-              <PieChart>
-                <Pie data={pieData} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" strokeWidth={0}>
-                  {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                </Pie>
-                <Tooltip formatter={(v: number) => [`${v}kcal`]} contentStyle={{ fontSize: 11, borderRadius: 8 }} />
-              </PieChart>
-            </ResponsiveContainer>
+            <PfcChart data={pieData} />
 
             {/* PFC内訳 */}
             <div className="grid grid-cols-3 gap-3 mt-2">

@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { useState } from 'react'
+import { addDays, startOfWeek, ymd } from '@/lib/date'
+import type { StepLog } from '@/lib/health-data'
 
 type DayCell = {
   date: string        // YYYY-MM-DD
@@ -10,78 +11,22 @@ type DayCell = {
 
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日']
 
-// 月曜始まりの曜日インデックス（月=0 ... 日=6）
-function mondayIndex(d: Date): number {
-  const day = d.getDay() // 日=0 ... 土=6
-  return (day + 6) % 7
+// 今日を含む週の日曜まで、過去5週分（35マス）を月曜始まりで作る
+function buildCells(logs: StepLog[], dailyGoal: number): DayCell[] {
+  const today = ymd(new Date())
+  const start = addDays(startOfWeek(new Date()), -28)
+  const byDate = new Map(logs.map(l => [l.log_date, l.step_count]))
+  return Array.from({ length: 35 }, (_, i) => {
+    const date = ymd(addDays(start, i))
+    if (date > today) return { date, steps: null, pct: -1 }
+    const steps = byDate.get(date) ?? null
+    return { date, steps, pct: steps != null ? Math.round((steps / dailyGoal) * 100) : 0 }
+  })
 }
 
-function ymd(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${dd}`
-}
-
-export function HeatmapCalendar() {
-  const [cells, setCells] = useState<DayCell[]>([])
+export function HeatmapCalendar({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: number }) {
   const [selected, setSelected] = useState<DayCell | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [dailyGoal, setDailyGoal] = useState(8000)
-
-  useEffect(() => {
-    const load = async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data: goal } = await supabase
-        .from('tekuteku_step_goals')
-        .select('daily_goal')
-        .eq('user_id', user.id)
-        .single()
-      const dg = goal?.daily_goal ?? 8000
-      setDailyGoal(dg)
-
-      // 今日を含む週の日曜まで埋めて、過去5週分（35マス）を月曜始まりで作る
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const endIdx = mondayIndex(today)        // 今日が今週の何日目か（月=0..日=6）
-      const end = new Date(today)
-      end.setDate(today.getDate() + (6 - endIdx)) // この週の日曜まで
-      const start = new Date(end)
-      start.setDate(end.getDate() - 34)            // 35マス前まで
-
-      const { data: logs } = await supabase
-        .from('tekuteku_step_logs')
-        .select('log_date, step_count')
-        .eq('user_id', user.id)
-        .gte('log_date', ymd(start))
-        .lte('log_date', ymd(end))
-
-      const byDate = new Map<string, number>()
-      ;(logs ?? []).forEach(l => byDate.set(l.log_date, l.step_count))
-
-      const built: DayCell[] = []
-      const cursor = new Date(start)
-      for (let i = 0; i < 35; i++) {
-        const dateStr = ymd(cursor)
-        const steps = byDate.get(dateStr) ?? null
-        const pct = steps != null && dg > 0 ? Math.round((steps / dg) * 100) : 0
-        // 未来の日付は steps=null のまま
-        const isFuture = cursor > today
-        built.push({
-          date: dateStr,
-          steps: isFuture ? null : steps,
-          pct: isFuture ? -1 : pct,
-        })
-        cursor.setDate(cursor.getDate() + 1)
-      }
-      setCells(built)
-      setLoading(false)
-    }
-    load()
-  }, [])
+  const cells = buildCells(logs, dailyGoal)
 
   function tileStyle(c: DayCell): React.CSSProperties {
     if (c.pct === -1) {
@@ -102,14 +47,6 @@ export function HeatmapCalendar() {
 
   function dayNum(date: string): string {
     return String(new Date(date).getDate())
-  }
-
-  if (loading) {
-    return (
-      <div className="card mb-4">
-        <p className="text-sm text-sub">ヒートマップを読み込み中…</p>
-      </div>
-    )
   }
 
   return (

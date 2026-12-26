@@ -214,7 +214,7 @@ export default function RoutesPage() {
   useEffect(() => {
     const loadSaved = async () => {
       const sb = createClient()
-      const { data: { user } } = await sb.auth.getUser()
+      const user = (await sb.auth.getSession()).data.session?.user
       if (!user) return
       setUserId(user.id)
       const { data } = await sb
@@ -247,7 +247,7 @@ export default function RoutesPage() {
     setSavingId(key)
     try {
       const sb = createClient()
-      const { data: { user } } = await sb.auth.getUser()
+      const user = (await sb.auth.getSession()).data.session?.user
       if (!user) return
       const existing = findSaved(course.duration, kind)
       if (existing) {
@@ -288,7 +288,7 @@ export default function RoutesPage() {
     setSavingCafeId(cafe.id)
     try {
       const sb = createClient()
-      const { data: { user } } = await sb.auth.getUser()
+      const user = (await sb.auth.getSession()).data.session?.user
       if (!user) return
       const existing = savedRoutes.find(r => {
         const wp = r.waypoints
@@ -328,7 +328,7 @@ export default function RoutesPage() {
       setSavingPatternKey(key)
       try {
         const sb = createClient()
-        const { data: { user } } = await sb.auth.getUser()
+        const user = (await sb.auth.getSession()).data.session?.user
         if (!user) return
         const existing = savedRoutes.find(r => {
           const wp = r.waypoints
