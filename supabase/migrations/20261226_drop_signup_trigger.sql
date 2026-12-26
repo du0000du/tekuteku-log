@@ -1,6 +1,6 @@
 -- 新規登録時に tekuteku_users の行を自動で作る処理を廃止する。
 -- 草野球アプリの新規登録でも動いてしまい、失敗すると登録ごと失敗するため。
--- 状態: 未適用。プロフィールを /onboarding で作る版を本番に公開したあとに、承認を得て適用する
+-- 状態: 適用済み（2026-12-26、migration 名 tekuteku_drop_signup_trigger）
 begin;
 
 drop trigger if exists on_auth_user_created on auth.users;
