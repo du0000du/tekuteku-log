@@ -1,13 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
-
-type Cafe = {
-  id: number
-  lat: number
-  lon: number
-  tags: Record<string, string>
-  _address?: string
-}
+import { useEffect, useMemo, useState } from 'react'
+import { fetchArea, fetchCafes, haversineKm, selectCafes, type Cafe } from '@/lib/cafes'
 
 type DistanceM = 1000 | 2000 | 4000
 
@@ -26,25 +19,6 @@ function lonLatToTile(lat: number, lon: number, z: number) {
   return { x, y }
 }
 
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLng = ((lng2 - lng1) * Math.PI) / 180
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.asin(Math.sqrt(a))
-}
-
-async function fetchNearbyCafes(lat: number, lng: number, distance: DistanceM): Promise<Cafe[]> {
-  const res = await fetch(`/api/cafes?lat=${lat}&lng=${lng}&distance=${distance}`)
-  if (!res.ok) throw new Error(`api error ${res.status}`)
-  const data = await res.json()
-  return (data.elements ?? []) as Cafe[]
-}
-
 type Props = {
   lat: number | null
   lng: number | null
@@ -54,43 +28,43 @@ type Props = {
 }
 
 export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }: Props) {
-  const [cafes, setCafes] = useState<Cafe[] | null>(null)
+  const [allCafes, setAllCafes] = useState<Cafe[] | null>(null)
+  const [areas, setAreas] = useState<Record<number, string>>({})
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [distance, setDistance] = useState<DistanceM>(4000)
 
   useEffect(() => {
-    if (lat == null || lng == null) {
-      setCafes(null)
-      setError(null)
-      return
-    }
+    setAllCafes(null)
+    setError(null)
+    if (lat == null || lng == null) return
     let cancelled = false
     setLoading(true)
-    setError(null)
-    setCafes(null)
+    fetchCafes(lat, lng)
+      .then(found => { if (!cancelled) setAllCafes(found) })
+      .catch(() => {
+        if (!cancelled) setError('カフェ情報の取得に失敗しました（時間をおいて再試行してください）')
+      })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [lat, lng, attempt])
 
-    fetchNearbyCafes(lat, lng, distance)
-      .then(elements => {
-        if (cancelled) return
-        const sorted = [...elements].sort(
-          (a, b) => haversineKm(lat, lng, a.lat, a.lon) - haversineKm(lat, lng, b.lat, b.lon)
-        )
-        setCafes(sorted)
-      })
-      .catch(err => {
-        if (cancelled) return
-        console.error('Overpass fetch failed:', err)
-        setError('カフェ情報の取得に失敗しました（時間をおいて再試行してください）')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+  // 半径の切り替えは取得済みの結果から選ぶだけなので、通信しない
+  const cafes = useMemo(
+    () => (allCafes && lat != null && lng != null ? selectCafes(allCafes, lat, lng, distance) : null),
+    [allCafes, lat, lng, distance],
+  )
 
-    return () => {
-      cancelled = true
-    }
-  }, [lat, lng, distance])
+  // 町名は一覧を表示したあとに追加する
+  useEffect(() => {
+    if (!cafes?.length) return
+    let cancelled = false
+    Promise.all(cafes.map(async c => [c.id, await fetchArea(c)] as const)).then(found => {
+      if (!cancelled) setAreas(prev => ({ ...prev, ...Object.fromEntries(found) }))
+    })
+    return () => { cancelled = true }
+  }, [cafes])
 
   const distanceFilter = (
     <div className="flex gap-1 mb-3 p-1 rounded-2xl" style={{ backgroundColor: 'var(--bg_lv3)' }}>
@@ -146,19 +120,7 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
           <button
             className="mt-4 text-sm px-4 py-2 rounded-full"
             style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--text_main)', border: '1px solid var(--border_main)' }}
-            onClick={() => {
-              setError(null)
-              setLoading(true)
-              fetchNearbyCafes(lat!, lng!, distance)
-                .then(elements => {
-                  const sorted = [...elements].sort(
-                    (a, b) => haversineKm(lat!, lng!, a.lat, a.lon) - haversineKm(lat!, lng!, b.lat, b.lon)
-                  )
-                  setCafes(sorted)
-                })
-                .catch(() => setError('カフェ情報の取得に失敗しました。しばらく後にお試しください'))
-                .finally(() => setLoading(false))
-            }}
+            onClick={() => setAttempt(n => n + 1)}
           >
             🔄 再試行する
           </button>
@@ -186,7 +148,7 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
     <div>
       {distanceFilter}
       <p className="text-xs text-sub mb-3">
-        ☕ 半径{distanceKmLabel}km以内のカフェを表示中（{cafes.length}件）
+        ☕ 半径{distanceKmLabel}km以内のカフェを近い順に表示中（{cafes.length}件）
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {cafes.map(cafe => {
@@ -194,17 +156,8 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
           const distanceM = distanceKm * 1000
           const steps = Math.round((distanceM / 0.75) * 2)
           const minutes = Math.round((distanceM / 80) * 2)
-          const name = cafe.tags.name || '名前不明'
-          const stars = cafe.tags.stars || cafe.tags['star_rating'] || null
-          const address =
-            cafe._address ||
-            [
-              cafe.tags['addr:city'],
-              cafe.tags['addr:suburb'] || cafe.tags['addr:district'] || cafe.tags['addr:quarter'],
-            ]
-              .filter(Boolean)
-              .join(' ') ||
-            null
+          const name = cafe.tags.name
+          const address = areas[cafe.id] || null
           const url = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${cafe.lat},${cafe.lon}&travelmode=walking`
           const zoom = 17
           const { x: tileX, y: tileY } = lonLatToTile(cafe.lat, cafe.lon, zoom)
@@ -218,7 +171,9 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={tileUrl}
-                  alt={name}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                   style={{ opacity: 0.85 }}
                   onError={e => {
@@ -234,14 +189,6 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
               <div className="flex items-start justify-between mb-2 gap-2">
                 <p className="text-sm font-bold text-main flex-1 min-w-0">{name}</p>
                 <div className="flex items-center gap-2 shrink-0">
-                  {stars && (
-                    <span
-                      className="text-xs px-1.5 py-0.5 rounded-full font-medium"
-                      style={{ backgroundColor: 'var(--bg_lv3)', color: 'var(--theme)' }}
-                    >
-                      ⭐ {stars}
-                    </span>
-                  )}
                   <button
                     type="button"
                     aria-label={isSaved ? 'お気に入りから削除' : 'お気に入りに保存'}
@@ -296,6 +243,9 @@ export default function CafeTab({ lat, lng, savedCafeIds, onToggleSave, saving }
           )
         })}
       </div>
+      <p className="text-[10px] text-sub2 mt-3 text-right">
+        地図・カフェ情報 © OpenStreetMap contributors ／ 住所 国土地理院
+      </p>
     </div>
   )
 }
