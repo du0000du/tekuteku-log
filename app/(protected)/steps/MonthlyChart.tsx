@@ -1,13 +1,9 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { daysInMonth } from '@/lib/date'
+import type { StepLog } from '@/lib/health-data'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
 
 type MonthRow = { label: string; key: string; steps: number; goal: number; achieved: boolean }
-
-function daysInMonth(year: number, monthIdx0: number): number {
-  return new Date(year, monthIdx0 + 1, 0).getDate()
-}
 
 function buildPastMonths(count: number): { year: number; month: number; key: string; label: string }[] {
   const now = new Date()
@@ -26,65 +22,17 @@ function buildPastMonths(count: number): { year: number; month: number; key: str
   return out
 }
 
-export function MonthlyChart() {
-  const [rows, setRows] = useState<MonthRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [dailyGoal, setDailyGoal] = useState(8000)
-
-  useEffect(() => {
-    const load = async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data: goal } = await supabase
-        .from('tekuteku_step_goals')
-        .select('daily_goal')
-        .eq('user_id', user.id)
-        .single()
-      const dg = goal?.daily_goal ?? 8000
-      setDailyGoal(dg)
-
-      const months = buildPastMonths(6)
-      const start = new Date(months[0].year, months[0].month, 1)
-      const startStr = start.toISOString().split('T')[0]
-
-      const { data: logs } = await supabase
-        .from('tekuteku_step_logs')
-        .select('log_date, step_count')
-        .eq('user_id', user.id)
-        .gte('log_date', startStr)
-
-      const sumByMonth = new Map<string, number>()
-      ;(logs ?? []).forEach(l => {
-        const key = l.log_date.slice(0, 7)
-        sumByMonth.set(key, (sumByMonth.get(key) || 0) + l.step_count)
-      })
-
-      const built: MonthRow[] = months.map(m => {
-        const steps = sumByMonth.get(m.key) ?? 0
-        const goalSteps = dg * daysInMonth(m.year, m.month)
-        return {
-          label: m.label,
-          key: m.key,
-          steps,
-          goal: goalSteps,
-          achieved: steps >= goalSteps,
-        }
-      })
-      setRows(built)
-      setLoading(false)
-    }
-    load()
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="card mb-4">
-        <p className="text-sm text-sub">月別実績を読み込み中…</p>
-      </div>
-    )
-  }
+export function MonthlyChart({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: number }) {
+  const sumByMonth = new Map<string, number>()
+  logs.forEach(l => {
+    const key = l.log_date.slice(0, 7)
+    sumByMonth.set(key, (sumByMonth.get(key) || 0) + l.step_count)
+  })
+  const rows: MonthRow[] = buildPastMonths(6).map(m => {
+    const steps = sumByMonth.get(m.key) ?? 0
+    const goal = dailyGoal * daysInMonth(m.year, m.month)
+    return { label: m.label, key: m.key, steps, goal, achieved: steps >= goal }
+  })
 
   const thisMonth = rows[rows.length - 1]
   const lastMonth = rows[rows.length - 2]

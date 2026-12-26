@@ -38,5 +38,9 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api/cafes|api/keepalive|_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: [{
+    source: '/((?!api/cafes|api/keepalive|_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // 画面の先読みではログイン確認をしない（表示時に確認する。先読みの内容に個人データは含まれない）
+    missing: [{ type: 'header', key: 'next-router-prefetch' }],
+  }],
 }

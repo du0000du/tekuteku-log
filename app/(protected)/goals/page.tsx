@@ -1,7 +1,15 @@
 'use client'
-import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { MonthProgressChart } from './MonthProgressChart'
+import { daysInMonth, startOfWeek, ymd } from '@/lib/date'
+import { DEFAULT_DAILY_GOAL, refreshHealthData, useHealthData } from '@/lib/health-data'
+import { LoadState } from '../_components/LoadState'
+
+const MonthProgressChart = dynamic(() => import('./MonthProgressChart').then(m => m.MonthProgressChart), {
+  ssr: false,
+  loading: () => <div className="card mb-3" style={{ height: 420 }} />,
+})
 
 type MonthDiffRow = {
   year: number
@@ -16,27 +24,6 @@ type MonthDiffRow = {
 function daysInCurrentMonth(): number {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-}
-
-function daysInMonth(year: number, monthIdx0: number): number {
-  return new Date(year, monthIdx0 + 1, 0).getDate()
-}
-
-function toLocalDateStr(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-function mondayOfCurrentWeek(): string {
-  const today = new Date()
-  const day = today.getDay()
-  const diffToMonday = day === 0 ? -6 : 1 - day
-  const startOfWeek = new Date(today)
-  startOfWeek.setDate(today.getDate() + diffToMonday)
-  startOfWeek.setHours(0, 0, 0, 0)
-  return toLocalDateStr(startOfWeek)
 }
 
 function buildPastMonths(count: number) {
@@ -58,86 +45,33 @@ function buildPastMonths(count: number) {
 }
 
 export default function GoalsPage() {
-  const [dailyGoal, setDailyGoal] = useState(8000)
-  const [todaySteps, setTodaySteps] = useState(0)
-  const [weekSteps, setWeekSteps] = useState(0)
-  const [monthSteps, setMonthSteps] = useState(0)
-  const [editing, setEditing] = useState(false)
+  const { data, error } = useHealthData()
+  const [draftGoal, setDraftGoal] = useState<number | null>(null) // 編集中だけ値が入る
   const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [userId, setUserId] = useState('')
-  const [monthDiffs, setMonthDiffs] = useState<MonthDiffRow[]>([])
-  const [currentMonthLogs, setCurrentMonthLogs] = useState<{ log_date: string; step_count: number }[]>([])
-
-  const weeklyGoal  = dailyGoal * 7
-  const monthlyGoal = dailyGoal * daysInCurrentMonth()
-
-  useEffect(() => {
-    const load = async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      setUserId(user.id)
-
-      const { data: goal } = await supabase.from('tekuteku_step_goals')
-        .select('*').eq('user_id', user.id).single()
-      const dg = goal?.daily_goal ?? 8000
-      if (goal) setDailyGoal(dg)
-
-      const today = new Date().toISOString().split('T')[0]
-      const { data: t } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).eq('log_date', today).single()
-      setTodaySteps(t?.step_count ?? 0)
-
-      const { data: w } = await supabase.from('tekuteku_step_logs').select('step_count').eq('user_id', user.id).gte('log_date', mondayOfCurrentWeek())
-      setWeekSteps(w?.reduce((s, l) => s + l.step_count, 0) ?? 0)
-
-      const monthStart = new Date(); monthStart.setDate(1)
-      const { data: m } = await supabase.from('tekuteku_step_logs').select('log_date, step_count').eq('user_id', user.id).gte('log_date', monthStart.toISOString().split('T')[0])
-      setMonthSteps(m?.reduce((s, l) => s + l.step_count, 0) ?? 0)
-      setCurrentMonthLogs(m ?? [])
-
-      // 過去6ヶ月分の月別実績集計
-      const months = buildPastMonths(6)
-      const oldest = months[months.length - 1]
-      const startStr = new Date(oldest.year, oldest.month, 1).toISOString().split('T')[0]
-      const { data: monthLogs } = await supabase
-        .from('tekuteku_step_logs')
-        .select('log_date, step_count')
-        .eq('user_id', user.id)
-        .gte('log_date', startStr)
-      const sumByMonth = new Map<string, number>()
-      ;(monthLogs ?? []).forEach(l => {
-        const k = l.log_date.slice(0, 7)
-        sumByMonth.set(k, (sumByMonth.get(k) || 0) + l.step_count)
-      })
-      const diffs: MonthDiffRow[] = months.map(mo => ({
-        year: mo.year,
-        month: mo.month,
-        key: mo.key,
-        label: mo.label,
-        steps: sumByMonth.get(mo.key) ?? 0,
-        goal: dg * daysInMonth(mo.year, mo.month),
-        isCurrent: mo.isCurrent,
-      }))
-      setMonthDiffs(diffs)
-
-      setLoading(false)
-    }
-    load()
-  }, [])
+  const editing = draftGoal !== null
 
   const saveGoals = async () => {
+    if (!data || draftGoal === null) return
+    if (!Number.isInteger(draftGoal) || draftGoal < 100 || draftGoal > 200000) {
+      alert('目標は100〜200,000歩の間で入力してください')
+      return
+    }
     setSaving(true)
-    const supabase = createClient()
-    await supabase.from('tekuteku_step_goals').upsert({
-      user_id:      userId,
-      daily_goal:   dailyGoal,
-      weekly_goal:  dailyGoal * 7,
-      monthly_goal: dailyGoal * daysInCurrentMonth(),
+    const { error: saveError } = await createClient().from('tekuteku_step_goals').upsert({
+      user_id:      data.userId,
+      daily_goal:   draftGoal,
+      weekly_goal:  draftGoal * 7,
+      monthly_goal: draftGoal * daysInCurrentMonth(),
       updated_at:   new Date().toISOString(),
     }, { onConflict: 'user_id' })
+    if (saveError) {
+      setSaving(false)
+      alert('保存できませんでした。通信状況を確認して、もう一度お試しください')
+      return
+    }
+    await refreshHealthData()
     setSaving(false)
-    setEditing(false)
+    setDraftGoal(null)
   }
 
   const GoalCard = ({ label, current, goal, unit = '歩', emoji }: { label: string, current: number, goal: number, unit?: string, emoji: string }) => {
@@ -253,6 +187,24 @@ export default function GoalsPage() {
     )
   }
 
+  if (!data) return <LoadState error={error} />
+
+  const dailyGoal = data.goal?.daily ?? DEFAULT_DAILY_GOAL
+  const weeklyGoal = dailyGoal * 7
+  const monthlyGoal = dailyGoal * daysInCurrentMonth()
+  const todayStr = ymd(new Date())
+  const weekStartStr = ymd(startOfWeek(new Date()))
+  const sum = (rows: { step_count: number }[]) => rows.reduce((t, l) => t + l.step_count, 0)
+  const currentMonthLogs = data.logs.filter(l => l.log_date.slice(0, 7) === todayStr.slice(0, 7))
+  const todaySteps = data.logs.find(l => l.log_date === todayStr)?.step_count ?? 0
+  const weekSteps = sum(data.logs.filter(l => l.log_date >= weekStartStr))
+  const monthSteps = sum(currentMonthLogs)
+  const monthDiffs: MonthDiffRow[] = buildPastMonths(6).map(mo => ({
+    ...mo,
+    steps: sum(data.logs.filter(l => l.log_date.slice(0, 7) === mo.key)),
+    goal: dailyGoal * daysInMonth(mo.year, mo.month),
+  }))
+
   // 今月末の達成ペース予測
   const today = new Date()
   const dayOfMonth = today.getDate()
@@ -262,13 +214,11 @@ export default function GoalsPage() {
   const projected = Math.round(monthSteps + dailyAvg * remaining)
   const projectedPct = monthlyGoal > 0 ? Math.round((projected / monthlyGoal) * 100) : 0
 
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="text-sub text-sm">読み込み中...</div></div>
-
   return (
     <div className="px-4 py-6 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-main">目標管理 🎯</h1>
-        <button onClick={() => editing ? saveGoals() : setEditing(true)} disabled={saving}
+        <button onClick={() => editing ? saveGoals() : setDraftGoal(dailyGoal)} disabled={saving}
           className="btn btn-primary text-xs py-1.5 px-3">
           {saving ? '保存中...' : editing ? '保存' : '目標を編集'}
         </button>
@@ -281,20 +231,23 @@ export default function GoalsPage() {
             <label className="text-xs text-sub block mb-1">1日の目標（歩）</label>
             <input
               type="number"
-              value={dailyGoal}
-              onChange={e => setDailyGoal(Number(e.target.value))}
+              value={draftGoal || ''}
+              onChange={e => setDraftGoal(Number(e.target.value))}
+              min={100}
+              max={200000}
+              inputMode="numeric"
               className="input"
               step={1000}
             />
           </div>
           <div className="rounded-xl p-3 text-xs text-sub space-y-1 mb-4"
                style={{ backgroundColor: 'var(--bg_lv3)' }}>
-            <p>📅 週の目標（×7日）：<strong className="text-main">{(dailyGoal * 7).toLocaleString()} 歩</strong></p>
-            <p>🗓️ 月の目標（×{daysInCurrentMonth()}日）：<strong className="text-main">{(dailyGoal * daysInCurrentMonth()).toLocaleString()} 歩</strong></p>
+            <p>📅 週の目標（×7日）：<strong className="text-main">{(draftGoal * 7).toLocaleString()} 歩</strong></p>
+            <p>🗓️ 月の目標（×{daysInCurrentMonth()}日）：<strong className="text-main">{(draftGoal * daysInCurrentMonth()).toLocaleString()} 歩</strong></p>
           </div>
           <div className="flex gap-2 mt-2">
             <button onClick={saveGoals} disabled={saving} className="btn btn-primary flex-1">{saving ? '保存中...' : '保存'}</button>
-            <button onClick={() => setEditing(false)} className="btn btn-secondary flex-1">キャンセル</button>
+            <button onClick={() => setDraftGoal(null)} className="btn btn-secondary flex-1">キャンセル</button>
           </div>
         </div>
       ) : (

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { clearHealthData, refreshHealthData } from '@/lib/health-data'
 
 type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active'
 
@@ -28,7 +29,7 @@ export default function SettingsPage() {
     setTheme(t)
     const load = async () => {
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const user = (await supabase.auth.getSession()).data.session?.user
       if (!user) return
       setUserId(user.id)
       setEmail(user.email ?? '')
@@ -55,7 +56,7 @@ export default function SettingsPage() {
   const handleSave = async () => {
     setSaving(true)
     const supabase = createClient()
-    await supabase.from('tekuteku_users').upsert({
+    const { error } = await supabase.from('tekuteku_users').upsert({
       id: userId,
       display_name: displayName,
       gender,
@@ -66,6 +67,11 @@ export default function SettingsPage() {
       updated_at: new Date().toISOString(),
     }, { onConflict: 'id' })
     setSaving(false)
+    if (error) {
+      alert('保存できませんでした。通信状況を確認して、もう一度お試しください')
+      return
+    }
+    void refreshHealthData()
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -88,6 +94,7 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     const supabase = createClient()
     await supabase.auth.signOut()
+    clearHealthData()
     router.push('/login')
   }
 
