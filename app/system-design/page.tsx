@@ -237,7 +237,7 @@ UNIQUE (user_id, log_date)   -- 同日同期は UPSERT で上書き`}
               <p className="font-medium text-main mb-2">5-1. 初回セットアップ</p>
               <ol className="list-decimal list-inside text-sub space-y-1 ml-2">
                 <li>Google OAuthでログイン</li>
-                <li><code>handle_new_user</code> トリガーで <code>tekuteku_users</code> 行が自動作成</li>
+                <li>オンボーディング画面を開いたときに <code>tekuteku_users</code> 行を作成</li>
                 <li>オンボーディング Step 1：プロフィール入力</li>
                 <li>オンボーディング Step 2：APIトークン確認 + ショートカット作成（任意）</li>
                 <li>オンボーディング Step 3：疎通テスト → ダッシュボードへ</li>
