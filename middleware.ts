@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
   )
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
-  const publicPaths = ['/login', '/auth', '/api/sync-steps', '/api/cafes', '/api/keepalive', '/guide', '/system-design']
+  const publicPaths = ['/login', '/auth', '/api/sync-steps', '/guide', '/system-design']
   const isPublicPath = publicPaths.some(p => pathname.startsWith(p))
   if (!user && !isPublicPath) {
     return NextResponse.redirect(new URL('/login', request.url))
@@ -38,5 +38,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: ['/((?!api/cafes|api/keepalive|_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 }
