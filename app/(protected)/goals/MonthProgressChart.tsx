@@ -120,7 +120,7 @@ export function MonthProgressChart({ logs, dailyGoal, year, month }: Props) {
     const badge = projectedPct >= 100
       ? { label: '🟢 達成ペース', color: 'var(--pos)' }
       : projectedPct >= 85
-      ? { label: '🟡 要注意',     color: 'var(--accent, #f59e0b)' }
+      ? { label: '🟡 要注意',     color: 'var(--accent)' }
       : { label: '🔴 要挽回',     color: 'var(--neg)' }
 
     const data = buildChartData(logs, dailyGoal, year, month)
@@ -186,7 +186,7 @@ export function MonthProgressChart({ logs, dailyGoal, year, month }: Props) {
               <Line
                 dataKey="cumulativeTarget"
                 name="目標ペース"
-                stroke="#94a3b8"
+                stroke="var(--text_sub2)"
                 strokeWidth={1.5}
                 strokeDasharray="6 3"
                 dot={false}
@@ -208,7 +208,7 @@ export function MonthProgressChart({ logs, dailyGoal, year, month }: Props) {
               <Line
                 dataKey="projection"
                 name="月末予測"
-                stroke="#f97316"
+                stroke="var(--accent)"
                 strokeWidth={1.5}
                 strokeDasharray="3 3"
                 dot={false}
@@ -221,8 +221,8 @@ export function MonthProgressChart({ logs, dailyGoal, year, month }: Props) {
         {/* 凡例 */}
         <div className="flex flex-wrap gap-3 mt-2 mb-3 text-xs text-sub justify-center">
           <span style={{ color: 'var(--theme)', fontWeight: 600 }}>━━ 累積実績</span>
-          <span style={{ color: '#94a3b8' }}>╌╌ 目標ペース</span>
-          <span style={{ color: '#f97316' }}>┅┅ 月末予測</span>
+          <span style={{ color: 'var(--text_sub)' }}>╌╌ 目標ペース</span>
+          <span style={{ color: 'var(--accent)' }}>┅┅ 月末予測</span>
         </div>
 
         {/* KPIサマリー */}

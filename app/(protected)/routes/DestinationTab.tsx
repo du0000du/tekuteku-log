@@ -184,7 +184,7 @@ export default function DestinationTab({
       {
         label: '最短ルート',
         emoji: '🔵',
-        color: '#3b82f6',
+        color: 'var(--theme)',
         distanceM: shortestDistM,
         durationMin: Math.round(shortestDistM / 80),
         url: shortestUrl,
@@ -200,7 +200,7 @@ export default function DestinationTab({
       {
         label: '立ち寄りルート',
         emoji: '🟡',
-        color: '#eab308',
+        color: 'var(--accent)',
         distanceM: stopoverDistM,
         durationMin: Math.round(stopoverDistM / 80),
         url: stopoverUrl,
@@ -216,7 +216,7 @@ export default function DestinationTab({
       {
         label: 'しっかり散歩',
         emoji: '🔴',
-        color: '#ef4444',
+        color: 'var(--pos)',
         distanceM: longerDistM,
         durationMin: Math.round(longerDistM / 80),
         url: longerUrl,

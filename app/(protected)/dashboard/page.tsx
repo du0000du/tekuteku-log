@@ -156,7 +156,7 @@ export default function DashboardPage() {
           className="card mb-4 block"
           style={{
             background: 'linear-gradient(135deg, var(--theme), var(--accent))',
-            color: 'white',
+            color: 'var(--theme_text)',
             borderColor: 'transparent',
           }}
         >
@@ -171,7 +171,7 @@ export default function DashboardPage() {
       ) : (
         <div
           className="card mb-4 text-center"
-          style={{ backgroundColor: 'var(--pos)', color: 'white', borderColor: 'transparent' }}
+          style={{ backgroundColor: 'var(--pos)', color: 'var(--theme_text)', borderColor: 'transparent' }}
         >
           <p className="text-sm font-semibold">🎉 今日の目標達成！お疲れさまでした</p>
         </div>

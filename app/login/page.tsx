@@ -65,7 +65,7 @@ function LoginForm() {
       <button
         onClick={handleGoogleLogin}
         disabled={loading}
-        className="w-full flex items-center justify-center gap-3 bg-white border-2 border-gray-200 hover:border-theme hover:bg-lv2 text-main font-medium py-3 px-6 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full flex items-center justify-center gap-3 bg-lv1 border-2 border-border-main hover:border-theme hover:bg-lv2 text-main font-medium py-3 px-6 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <GoogleSvg />
         {loading ? 'リダイレクト中...' : 'Googleでログイン'}
@@ -80,10 +80,10 @@ export default function LoginPage() {
       style={{ background: 'linear-gradient(135deg, var(--theme) 0%, var(--accent) 100%)' }}>
       <div className="text-center mb-10">
         <div className="text-7xl mb-4">🚶‍♀️</div>
-        <h1 className="text-4xl font-bold text-white mb-2">てくてくlog</h1>
-        <p className="text-white/75 text-sm">歩く習慣をもっと楽しく</p>
+        <h1 className="text-4xl font-bold text-on-theme mb-2">てくてくlog</h1>
+        <p className="text-on-theme opacity-80 text-sm">歩く習慣をもっと楽しく</p>
       </div>
-      <Suspense fallback={<div className="animate-pulse text-white text-sm">読み込み中...</div>}>
+      <Suspense fallback={<div className="animate-pulse text-on-theme text-sm">読み込み中...</div>}>
         <LoginForm />
       </Suspense>
     </div>

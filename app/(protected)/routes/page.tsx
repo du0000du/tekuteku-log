@@ -755,7 +755,7 @@ export default function RoutesPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-1 w-full text-center block text-xs py-1.5 rounded-lg font-medium"
-                        style={{ backgroundColor: 'var(--theme)', color: 'white' }}
+                        style={{ backgroundColor: 'var(--theme)', color: 'var(--theme_text)' }}
                       >
                         Google Mapsで開く 🗺️
                       </a>
@@ -837,7 +837,7 @@ export default function RoutesPage() {
                       <button
                         onClick={e => { e.stopPropagation(); openInMaps(course, kind) }}
                         className="mt-3 w-full text-xs py-1.5 rounded-lg font-medium"
-                        style={{ backgroundColor: 'var(--theme)', color: 'white' }}
+                        style={{ backgroundColor: 'var(--theme)', color: 'var(--theme_text)' }}
                       >
                         Google Mapsで開く 🗺️
                       </button>
