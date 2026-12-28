@@ -110,7 +110,10 @@ export default function DashboardPage() {
   const steps = logs.find(l => l.log_date === ymd(now))?.step_count ?? 0
   const monday = startOfWeek(now)
   const weekSteps = sumBetween(monday)
-  const lastWeekSteps = sumBetween(addDays(monday, -7), addDays(monday, -1))
+  // 今日の歩数はまだ途中なので、昨日までの分を先週の同じ曜日までと比べる
+  const isMonday = ymd(monday) === ymd(now)
+  const weekStepsToYesterday = isMonday ? 0 : sumBetween(monday, addDays(now, -1))
+  const lastWeekSteps = isMonday ? 0 : sumBetween(addDays(monday, -7), addDays(now, -8))
   // 先月は同じ日付まで（月末を超える日付は先月末まで）で比べる
   const monthSteps = sumBetween(new Date(now.getFullYear(), now.getMonth(), 1))
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0)
@@ -126,7 +129,7 @@ export default function DashboardPage() {
   const weekShort = Math.max(0, weekGoal - weekSteps)
 
   // 前期間比
-  const weekDiffPct = lastWeekSteps > 0 ? Math.round(((weekSteps - lastWeekSteps) / lastWeekSteps) * 100) : null
+  const weekDiffPct = lastWeekSteps > 0 ? Math.round(((weekStepsToYesterday - lastWeekSteps) / lastWeekSteps) * 100) : null
   const monthDiffPct = lastMonthSteps > 0 ? Math.round(((monthSteps - lastMonthSteps) / lastMonthSteps) * 100) : null
 
   const hour = new Date().getHours()
@@ -240,8 +243,17 @@ export default function DashboardPage() {
           <span>{weekShort === 0 ? '🎉 達成！' : `あと ${weekShort.toLocaleString()}歩`}</span>
         </div>
         <div className="flex justify-between items-center mt-2 pt-2 border-t" style={{ borderColor: 'var(--border_main)' }}>
-          <span className="text-xs text-sub">先週比（{lastWeekSteps.toLocaleString()}歩）</span>
-          {renderDiff(weekDiffPct)}
+          {isMonday ? (
+            <span className="text-xs text-sub">先週との比較は明日から表示します</span>
+          ) : (
+            <>
+              <div className="text-xs text-sub">
+                <p>先週の同じ曜日までとの比較</p>
+                <p className="mt-0.5">昨日まで {weekStepsToYesterday.toLocaleString()}歩 / 先週 {lastWeekSteps.toLocaleString()}歩</p>
+              </div>
+              {renderDiff(weekDiffPct)}
+            </>
+          )}
         </div>
       </div>
 
