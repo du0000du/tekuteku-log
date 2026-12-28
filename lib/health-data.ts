@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ymd } from '@/lib/date'
 
-export type StepLog = { log_date: string; step_count: number }
+export type StepLog = { log_date: string; step_count: number; synced_at: string | null }
 
 export type HealthData = {
   userId: string
@@ -47,7 +47,7 @@ async function fetchHealthData(): Promise<HealthData | null> {
   const [profile, goal, logs] = await Promise.all([
     supabase.from('tekuteku_users').select('display_name').eq('id', userId).maybeSingle(),
     supabase.from('tekuteku_step_goals').select('daily_goal, weekly_goal').eq('user_id', userId).maybeSingle(),
-    supabase.from('tekuteku_step_logs').select('log_date, step_count').eq('user_id', userId)
+    supabase.from('tekuteku_step_logs').select('log_date, step_count, synced_at').eq('user_id', userId)
       .gte('log_date', oneYearAgo).order('log_date', { ascending: false }),
   ])
   const failed = profile.error ?? goal.error ?? logs.error

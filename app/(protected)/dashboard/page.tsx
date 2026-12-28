@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { startOfWeek, addDays, ymd } from '@/lib/date'
 import { DEFAULT_DAILY_GOAL, useHealthData, type StepLog } from '@/lib/health-data'
-import { LoadState } from '../_components/LoadState'
+import { LoadState, RefreshFailed } from '../_components/LoadState'
 import Link from 'next/link'
 
 type Weather = { code: number; temperature: number }
@@ -107,7 +107,13 @@ export default function DashboardPage() {
     const b = to ? ymd(to) : '9999-12-31'
     return logs.reduce((t, l) => (l.log_date >= a && l.log_date <= b ? t + l.step_count : t), 0)
   }
-  const steps = logs.find(l => l.log_date === ymd(now))?.step_count ?? 0
+  // 今日の記録がまだ届いていない状態を、本当の0歩と区別する
+  const todayLog = logs.find(l => l.log_date === ymd(now))
+  const steps = todayLog?.step_count ?? 0
+  const syncedAt = todayLog?.synced_at ? new Date(todayLog.synced_at) : null
+  const syncedTime = syncedAt && ymd(syncedAt) === ymd(now)
+    ? `${syncedAt.getHours()}:${String(syncedAt.getMinutes()).padStart(2, '0')}`
+    : null
   const monday = startOfWeek(now)
   const weekSteps = sumBetween(monday)
   const lastWeekSteps = sumBetween(addDays(monday, -7), addDays(monday, -1))
@@ -149,6 +155,8 @@ export default function DashboardPage() {
         </h1>
       </div>
 
+      {error && <RefreshFailed />}
+
       {/* 今日歩こうアクションカード */}
       {dayShort > 0 ? (
         <Link
@@ -162,8 +170,12 @@ export default function DashboardPage() {
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">🚶 今日のゴールまであと {dayShort.toLocaleString()}歩</p>
-              <p className="text-xs opacity-90 mt-0.5">コースを確認して出かけよう！</p>
+              <p className="text-sm font-semibold">
+                {todayLog ? `🚶 今日のゴールまであと ${dayShort.toLocaleString()}歩` : `🚶 今日の目標は ${dailyGoal.toLocaleString()}歩`}
+              </p>
+              <p className="text-xs opacity-90 mt-0.5">
+                {todayLog ? 'コースを確認して出かけよう！' : '同期すると、残りの歩数が分かります'}
+              </p>
             </div>
             <span className="text-sm font-medium whitespace-nowrap">コースを探す →</span>
           </div>
@@ -212,16 +224,23 @@ export default function DashboardPage() {
       <div className="card mb-4 text-center">
         <p className="text-sub text-sm mb-1">今日の歩数</p>
         <div className="flex items-end justify-center gap-1 mb-3">
-          <span className="text-5xl font-bold text-theme">{steps.toLocaleString()}</span>
+          <span className="text-5xl font-bold text-theme">{todayLog ? steps.toLocaleString() : '—'}</span>
           <span className="text-sub text-base mb-1">歩</span>
         </div>
+        {!todayLog && (
+          <div className="mb-3">
+            <p className="text-sm text-main mb-2">今日はまだ同期されていません</p>
+            <Link href="/steps" className="btn btn-secondary inline-block">歩数を入力</Link>
+          </div>
+        )}
+        {syncedTime && <p className="text-xs text-sub mb-3">{syncedTime} に同期</p>}
         <div className="progress-track mb-2">
           <div className="progress-fill" style={{ width: `${dayPct}%` }} />
         </div>
         <div className="flex justify-between text-xs text-sub">
           <span>目標 {dailyGoal.toLocaleString()}歩</span>
           <span className={dayShort === 0 ? 'text-pos font-semibold' : ''}>
-            {dayShort === 0 ? '🎉 達成！' : `あと ${dayShort.toLocaleString()}歩`}
+            {!todayLog ? '未同期' : dayShort === 0 ? '🎉 達成！' : `あと ${dayShort.toLocaleString()}歩`}
           </span>
         </div>
       </div>
