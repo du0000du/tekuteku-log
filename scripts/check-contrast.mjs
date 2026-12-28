@@ -11,13 +11,11 @@ const PAIRS = [
   ...['text_sub2', 'accent'].flatMap(f => ['bg_lv1', 'bg_lv2'].map(b => [f, b, 4.5])),
   ...['theme', 'accent', 'pos'].map(b => ['theme_text', b, 4.5]),
 ]
-// 以前からある2テーマは既知の不足があるため、表示だけして失敗にはしない
-const LEGACY = new Set(['light', 'dark'])
 let failed = false
 for (const [, id, body] of css.matchAll(/\[data-theme="(\w+)"\] \{([^}]*)\}/g)) {
   const v = Object.fromEntries([...body.matchAll(/--(\w+): (#[0-9a-f]{6});/g)].map(m => [m[1], m[2]]))
   const bad = PAIRS.map(([f, b, min]) => ({ f, b, r: ratio(v[f], v[b]), min })).filter(x => x.r < x.min)
   console.log(`${id}: ${bad.length ? bad.map(x => `${x.f}/${x.b}=${x.r.toFixed(2)}`).join(' ') : 'OK'}`)
-  if (bad.length && !LEGACY.has(id)) failed = true
+  if (bad.length) failed = true
 }
 process.exit(failed ? 1 : 0)
