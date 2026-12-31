@@ -24,9 +24,10 @@ function buildCells(logs: StepLog[], dailyGoal: number): DayCell[] {
   })
 }
 
-export function HeatmapCalendar({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: number }) {
-  const [selected, setSelected] = useState<DayCell | null>(null)
+export function HeatmapCalendar({ logs, dailyGoal, onEdit }: { logs: StepLog[]; dailyGoal: number; onEdit: (date: string) => void }) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const cells = buildCells(logs, dailyGoal)
+  const selected = cells.find(c => c.date === selectedDate)
 
   function tileStyle(c: DayCell): React.CSSProperties {
     if (c.pct === -1) {
@@ -65,7 +66,7 @@ export function HeatmapCalendar({ logs, dailyGoal }: { logs: StepLog[]; dailyGoa
           <button
             key={c.date}
             type="button"
-            onClick={() => c.pct !== -1 && setSelected(c)}
+            onClick={() => c.pct !== -1 && setSelectedDate(c.date)}
             disabled={c.pct === -1}
             className="aspect-square rounded-lg text-[10px] font-semibold flex items-center justify-center transition-transform active:scale-95"
             style={tileStyle(c)}
@@ -99,11 +100,14 @@ export function HeatmapCalendar({ logs, dailyGoal }: { logs: StepLog[]; dailyGoa
       {/* 選択時の詳細 */}
       {selected && (
         <div
-          className="mt-3 p-3 rounded-xl text-sm flex items-center justify-between"
+          className="mt-3 p-3 rounded-xl text-sm"
           style={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)' }}
         >
-          <div>
+          <div className="flex items-start justify-between gap-3">
             <p className="text-xs text-sub">{selected.date}</p>
+            <button onClick={() => setSelectedDate(null)} className="text-xs text-sub hover:text-main -m-2 p-2">閉じる ✕</button>
+          </div>
+          <div>
             {selected.steps != null ? (
               <p className="font-bold text-main">
                 {selected.steps.toLocaleString()}歩
@@ -113,7 +117,7 @@ export function HeatmapCalendar({ logs, dailyGoal }: { logs: StepLog[]; dailyGoa
               <p className="text-main">データなし</p>
             )}
           </div>
-          <button onClick={() => setSelected(null)} className="text-xs text-sub hover:text-main">閉じる ✕</button>
+          <button onClick={() => onEdit(selected.date)} className="btn btn-secondary w-full mt-3">この日の歩数を入力</button>
         </div>
       )}
     </div>

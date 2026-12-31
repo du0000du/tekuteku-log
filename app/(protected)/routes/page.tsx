@@ -682,7 +682,7 @@ export default function RoutesPage() {
                           <div className="flex items-center gap-2">
                             <input
                               type="text"
-                              className="input flex-1 text-sm"
+                              className="input flex-1"
                               value={editingName}
                               onChange={e => setEditingName(e.target.value)}
                               autoFocus

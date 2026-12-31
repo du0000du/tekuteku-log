@@ -1,11 +1,12 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ymd } from '@/lib/date'
 import { DEFAULT_DAILY_GOAL, refreshHealthData, useHealthData } from '@/lib/health-data'
 import { LoadState } from '../_components/LoadState'
 import { HeatmapCalendar } from './HeatmapCalendar'
+import { StepEntryForm } from './StepEntryForm'
 
 // グラフの部品は大きいので、数字を先に表示してから読み込む
 const box = (height: number) => {
@@ -19,32 +20,37 @@ const MonthlyChart = dynamic(() => import('./MonthlyChart').then(m => m.MonthlyC
 export default function StepsPage() {
   const { data, error } = useHealthData()
   const [tab, setTab] = useState<'daily' | 'weekday' | 'monthly'>('daily')
-  const [syncing, setSyncing] = useState(false)
-  const [syncDate, setSyncDate] = useState('')
-  const [syncCount, setSyncCount] = useState('')
-  const [showSyncForm, setShowSyncForm] = useState(false)
+  /** 手入力する日付。null なら入力欄を閉じている。id は開くたびに変え、同じ日でも開き直せるようにする */
+  const [entry, setEntry] = useState<{ date: string; id: number } | null>(null)
+  const [savedMessage, setSavedMessage] = useState('')
 
-  const handleSync = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!data) return
-    setSyncing(true)
-    const supabase = createClient()
-    const { error: saveError } = await supabase.from('tekuteku_step_logs').upsert({
+  const openEntry = (date: string) => {
+    setSavedMessage('')
+    setEntry({ date, id: Date.now() })
+  }
+
+  // ホームの「歩数を入力」から来たときは、入力欄を開いておく
+  useEffect(() => {
+    if (window.location.hash !== '#input') return
+    openEntry(ymd(new Date()))
+    window.history.replaceState(null, '', '/steps')
+  }, [])
+
+  const saveSteps = async (date: string, count: number): Promise<boolean> => {
+    if (!data) return false
+    const { error: saveError } = await createClient().from('tekuteku_step_logs').upsert({
       user_id: data.userId,
-      log_date: syncDate,
-      step_count: Math.round(Number(syncCount)),
-      source: 'healthkit',
+      log_date: date,
+      step_count: count,
+      source: 'manual',
       synced_at: new Date().toISOString(),
     }, { onConflict: 'user_id,log_date' })
-    setSyncing(false)
-    if (saveError) {
-      alert('保存できませんでした。通信状況を確認して、もう一度お試しください')
-      return
-    }
-    setShowSyncForm(false)
-    setSyncDate('')
-    setSyncCount('')
+    if (saveError) return false
+    const [, month, day] = date.split('-').map(Number)
+    setEntry(null)
+    setSavedMessage(`${month}月${day}日を${count.toLocaleString()}歩で保存しました`)
     void refreshHealthData()
+    return true
   }
 
   if (!data) return <LoadState error={error} />
@@ -90,8 +96,8 @@ export default function StepsPage() {
     <div className="px-4 py-6 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-main">歩数記録 👣</h1>
-        <button onClick={() => { setSyncDate(today); setShowSyncForm(true) }} className="btn btn-primary text-xs py-1.5 px-3">
-          + 歩数を同期
+        <button onClick={() => openEntry(today)} className="btn btn-primary text-xs py-1.5 px-3">
+          + 歩数を入力
         </button>
       </div>
 
@@ -104,35 +110,10 @@ export default function StepsPage() {
         {lastSynced && <p className="text-xs text-sub2">最終同期: {lastSynced}</p>}
       </div>
 
-      {/* 同期フォーム */}
-      {showSyncForm && (
-        <div className="card mb-4 border-2" style={{ borderColor: 'var(--theme)' }}>
-          <h3 className="text-sm font-semibold text-main mb-3">📱 歩数を手動同期</h3>
-          <p className="text-xs text-sub mb-3">iPhoneのヘルスケアアプリで歩数を確認して入力してください</p>
-          <form onSubmit={handleSync} className="space-y-3">
-            <div>
-              <label className="text-xs text-sub block mb-1">日付</label>
-              <input type="date" value={syncDate} onChange={e => setSyncDate(e.target.value)}
-                max={today} required className="input" />
-            </div>
-            <div>
-              <label className="text-xs text-sub block mb-1">歩数</label>
-              <input type="number" value={syncCount} onChange={e => setSyncCount(e.target.value)}
-                placeholder="例: 8423" min={0} max={200000} inputMode="numeric" required className="input" />
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" disabled={syncing} className="btn btn-primary flex-1">
-                {syncing ? '保存中...' : '保存'}
-              </button>
-              <button type="button" onClick={() => setShowSyncForm(false)} className="btn btn-secondary flex-1">
-                キャンセル
-              </button>
-            </div>
-          </form>
-          <div className="mt-3 p-3 rounded-xl text-xs text-sub" style={{ backgroundColor: 'var(--bg_lv3)' }}>
-            💡 <strong>iOSショートカットで自動同期</strong>（設定 → ショートカット設定手順を参照）
-          </div>
-        </div>
+      {/* 手入力 */}
+      {savedMessage && <p role="status" className="card mb-4 text-sm text-main">{savedMessage}</p>}
+      {entry && (
+        <StepEntryForm key={entry.id} logs={logs} initialDate={entry.date} onSave={saveSteps} onClose={() => setEntry(null)} />
       )}
 
       {/* タブ切替 */}
@@ -172,7 +153,7 @@ export default function StepsPage() {
 
       {/* ヒートマップ（過去5週） */}
       <div className="mt-4">
-        <HeatmapCalendar logs={logs} dailyGoal={dailyGoal} />
+        <HeatmapCalendar logs={logs} dailyGoal={dailyGoal} onEdit={openEntry} />
       </div>
 
       {/* 月別実績（過去6ヶ月） */}

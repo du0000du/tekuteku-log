@@ -142,7 +142,8 @@ body {
   background-color: var(--bg_lv3);
   border: 1px solid var(--border_main);
   color: var(--text_main);
-  @apply rounded-xl px-4 py-2.5 text-sm w-full focus:outline-none focus:ring-2;
+  /* 16px 未満だと、iPhone の Safari が入力時に画面を拡大する */
+  @apply rounded-xl px-4 py-2.5 text-base w-full focus:outline-none focus:ring-2;
 }
 
 .progress-track {
