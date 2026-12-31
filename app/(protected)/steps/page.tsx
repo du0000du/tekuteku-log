@@ -2,9 +2,9 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { ymd } from '@/lib/date'
+import { addDays, ymd } from '@/lib/date'
 import { DEFAULT_DAILY_GOAL, refreshHealthData, useHealthData } from '@/lib/health-data'
-import { LoadState } from '../_components/LoadState'
+import { LoadState, RefreshFailed } from '../_components/LoadState'
 import { HeatmapCalendar } from './HeatmapCalendar'
 
 // グラフの部品は大きいので、数字を先に表示してから読み込む
@@ -50,13 +50,14 @@ export default function StepsPage() {
   if (!data) return <LoadState error={error} />
   const { logs } = data
   const dailyGoal = data.goal?.daily ?? DEFAULT_DAILY_GOAL
-  const lastSynced = logs[0]?.log_date
+  const lastLogDate = logs[0]?.log_date
 
-  // 日別データ（直近30日）
-  const dailyData = [...logs].reverse().slice(-30).map(l => ({
-    date: l.log_date.slice(5),
-    steps: l.step_count,
-  }))
+  // 日別データ（今日までの30日）。記録がない日は null にして、棒を空ける
+  const byDate = new Map(logs.map(l => [l.log_date, l.step_count]))
+  const dailyData = Array.from({ length: 30 }, (_, i) => {
+    const date = ymd(addDays(new Date(), i - 29))
+    return { date: date.slice(5), steps: byDate.get(date) ?? null }
+  })
 
   // 曜日別平均（月曜始まり）
   const byWeekday = Array.from({ length: 7 }, (_, i) => ({ day: ['月','火','水','木','金','土','日'][i], total: 0, count: 0 }))
@@ -79,12 +80,17 @@ export default function StepsPage() {
     .slice(-12)
     .map(([m, steps]) => ({ month: m.slice(5) + '月', steps }))
 
-  const chartData = tab === 'daily' ? dailyData.map(d => ({ label: d.date, steps: d.steps }))
+  const chartData = logs.length === 0 ? [] : tab === 'daily' ? dailyData.map(d => ({ label: d.date, steps: d.steps }))
     : tab === 'weekday' ? weekdayData.map(d => ({ label: d.day, steps: d.steps }))
     : monthlyData.map(d => ({ label: d.month, steps: d.steps }))
 
   const today = ymd(new Date())
-  const todaySteps = logs.find(l => l.log_date === today)?.step_count ?? 0
+  // 今日の記録がまだ届いていない状態を、本当の0歩と区別する
+  const todayLog = logs.find(l => l.log_date === today)
+  const syncedAt = todayLog?.synced_at ? new Date(todayLog.synced_at) : null
+  const syncedTime = syncedAt && ymd(syncedAt) === today
+    ? `${syncedAt.getHours()}:${String(syncedAt.getMinutes()).padStart(2, '0')}`
+    : null
 
   return (
     <div className="px-4 py-6 max-w-2xl mx-auto">
@@ -95,13 +101,18 @@ export default function StepsPage() {
         </button>
       </div>
 
+      {error && <RefreshFailed />}
+
       {/* 今日の歩数 */}
       <div className="card mb-4 flex items-center justify-between">
         <div>
           <p className="text-xs text-sub">今日の歩数</p>
-          <p className="text-3xl font-bold text-theme">{todaySteps.toLocaleString()}<span className="text-sm text-sub ml-1">歩</span></p>
+          <p className="text-3xl font-bold text-theme">{todayLog ? todayLog.step_count.toLocaleString() : '—'}<span className="text-sm text-sub ml-1">歩</span></p>
         </div>
-        {lastSynced && <p className="text-xs text-sub2">最終同期: {lastSynced}</p>}
+        <div className="text-right text-xs text-sub">
+          {todayLog ? syncedTime && <p>{syncedTime} に同期</p> : <p className="text-main">今日はまだ同期されていません</p>}
+          {!todayLog && lastLogDate && <p className="mt-0.5">最後の記録: {lastLogDate}</p>}
+        </div>
       </div>
 
       {/* 同期フォーム */}
