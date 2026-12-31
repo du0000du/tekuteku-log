@@ -222,7 +222,7 @@ export default function DashboardPage() {
         {!todayLog && (
           <div className="mb-3">
             <p className="text-sm text-main mb-2">今日はまだ同期されていません</p>
-            <Link href="/steps" className="btn btn-secondary inline-block">歩数を入力</Link>
+            <Link href="/steps#input" className="btn btn-secondary inline-block">歩数を入力</Link>
           </div>
         )}
         {syncedTime && <p className="text-xs text-sub mb-3">{syncedTime} に同期</p>}
