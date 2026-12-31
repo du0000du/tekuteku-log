@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { startOfWeek, addDays, ymd } from '@/lib/date'
 import { DEFAULT_DAILY_GOAL, useHealthData, type StepLog } from '@/lib/health-data'
+import { compareWithLastMonth, sumBetween } from '@/lib/step-summary'
 import { LoadState, RefreshFailed } from '../_components/LoadState'
 import Link from 'next/link'
 
@@ -102,11 +103,6 @@ export default function DashboardPage() {
   const dailyGoal = data.goal?.daily ?? DEFAULT_DAILY_GOAL
   const weekGoal = data.goal?.weekly ?? dailyGoal * 7
   const now = new Date()
-  const sumBetween = (from: Date, to?: Date) => {
-    const a = ymd(from)
-    const b = to ? ymd(to) : '9999-12-31'
-    return logs.reduce((t, l) => (l.log_date >= a && l.log_date <= b ? t + l.step_count : t), 0)
-  }
   // 今日の記録がまだ届いていない状態を、本当の0歩と区別する
   const todayLog = logs.find(l => l.log_date === ymd(now))
   const steps = todayLog?.step_count ?? 0
@@ -115,18 +111,12 @@ export default function DashboardPage() {
     ? `${syncedAt.getHours()}:${String(syncedAt.getMinutes()).padStart(2, '0')}`
     : null
   const monday = startOfWeek(now)
-  const weekSteps = sumBetween(monday)
+  const weekSteps = sumBetween(logs, monday)
   // 今日の歩数はまだ途中なので、昨日までの分を先週の同じ曜日までと比べる
   const isMonday = ymd(monday) === ymd(now)
-  const weekStepsToYesterday = isMonday ? 0 : sumBetween(monday, addDays(now, -1))
-  const lastWeekSteps = isMonday ? 0 : sumBetween(addDays(monday, -7), addDays(now, -8))
-  // 先月は同じ日付まで（月末を超える日付は先月末まで）で比べる
-  const monthSteps = sumBetween(new Date(now.getFullYear(), now.getMonth(), 1))
-  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0)
-  const lastMonthSteps = sumBetween(
-    new Date(now.getFullYear(), now.getMonth() - 1, 1),
-    new Date(lastMonthEnd.getFullYear(), lastMonthEnd.getMonth(), Math.min(now.getDate(), lastMonthEnd.getDate())),
-  )
+  const weekStepsToYesterday = isMonday ? 0 : sumBetween(logs, monday, addDays(now, -1))
+  const lastWeekSteps = isMonday ? 0 : sumBetween(logs, addDays(monday, -7), addDays(now, -8))
+  const { thisMonth: monthSteps, lastMonth: lastMonthSteps, pct: monthDiffPct } = compareWithLastMonth(logs, now)
   const { current: currentStreak, longest: longestStreak } = calcStreaks(logs, dailyGoal)
 
   const dayPct = Math.min(100, Math.round((steps / dailyGoal) * 100))
@@ -136,7 +126,6 @@ export default function DashboardPage() {
 
   // 前期間比
   const weekDiffPct = lastWeekSteps > 0 ? Math.round(((weekStepsToYesterday - lastWeekSteps) / lastWeekSteps) * 100) : null
-  const monthDiffPct = lastMonthSteps > 0 ? Math.round(((monthSteps - lastMonthSteps) / lastMonthSteps) * 100) : null
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'おはようございます' : hour < 17 ? 'こんにちは' : 'こんばんは'

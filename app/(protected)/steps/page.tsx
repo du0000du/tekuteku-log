@@ -153,7 +153,7 @@ export default function StepsPage() {
       {/* グラフ */}
       <div className="card">
         <p className="text-xs text-sub mb-3">
-          {tab === 'daily' ? '直近30日間の歩数' : tab === 'weekday' ? '曜日別平均歩数' : '月別歩数合計'}
+          {tab === 'daily' ? `直近30日間の歩数${data.goal ? `（点線は目標 ${data.goal.daily.toLocaleString()}歩）` : ''}` : tab === 'weekday' ? '曜日別平均歩数' : '月別歩数合計'}
         </p>
         {chartData.length === 0 ? (
           <div className="text-center py-12 text-sub text-sm">
