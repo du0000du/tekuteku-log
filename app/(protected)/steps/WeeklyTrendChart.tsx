@@ -19,10 +19,10 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
   const monday = startOfWeek(new Date())
   const today = ymd(new Date())
   const rows: Row[] = WEEKDAYS.map((day, i) => {
-    const at = (weeksAgo: number) => map.get(ymd(addDays(monday, i - weeksAgo * 7))) ?? 0
+    const at = (weeksAgo: number) => map.get(ymd(addDays(monday, i - weeksAgo * 7))) ?? null
     return {
       day,
-      // 未来の曜日は null（折れ線を途切れさせる）
+      // 未来の曜日と記録がない日は null（折れ線を途切れさせる）
       thisWeek: ymd(addDays(monday, i)) > today ? null : at(0),
       lastWeek: at(1),
       twoWeeksAgo: at(2),
@@ -32,16 +32,16 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
 
   const hasAny = rows.some(
     r =>
-      (r.thisWeek ?? 0) > 0 ||
-      (r.lastWeek ?? 0) > 0 ||
-      (r.twoWeeksAgo ?? 0) > 0 ||
-      (r.threeWeeksAgo ?? 0) > 0
+      r.thisWeek != null ||
+      r.lastWeek != null ||
+      r.twoWeeksAgo != null ||
+      r.threeWeeksAgo != null
   )
 
   return (
     <div className="card mb-4">
       <p className="text-sm font-semibold text-main mb-1">📈 週次トレンド比較</p>
-      <p className="text-xs text-sub mb-3">今週・先週・2週前・3週前の曜日別歩数</p>
+      <p className="text-xs text-sub mb-3">今週・先週・2週前・3週前の曜日別歩数（記録がない日は線が途切れます）</p>
 
       {!hasAny ? (
         <div className="text-center py-8 text-sub text-sm">
@@ -71,7 +71,6 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
               strokeWidth={1.5}
               strokeDasharray="2 2"
               dot={{ r: 2 }}
-              connectNulls
             />
             <Line
               type="monotone"
@@ -81,7 +80,6 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
               strokeWidth={1.5}
               strokeDasharray="4 2"
               dot={{ r: 2 }}
-              connectNulls
             />
             <Line
               type="monotone"
@@ -91,7 +89,6 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
               strokeWidth={1.5}
               strokeDasharray="4 3"
               dot={{ r: 2 }}
-              connectNulls
             />
             <Line
               type="monotone"
@@ -100,7 +97,6 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
               stroke="var(--theme)"
               strokeWidth={3}
               dot={{ r: 3 }}
-              connectNulls
             />
           </LineChart>
         </ResponsiveContainer>

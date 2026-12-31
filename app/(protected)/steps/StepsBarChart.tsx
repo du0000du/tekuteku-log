@@ -2,7 +2,7 @@
 import { stepAxis } from '@/lib/chart-axis'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
 
-export function StepsBarChart({ data, goal }: { data: { label: string; steps: number }[]; goal: number | null }) {
+export function StepsBarChart({ data, goal }: { data: { label: string; steps: number | null }[]; goal: number | null }) {
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
