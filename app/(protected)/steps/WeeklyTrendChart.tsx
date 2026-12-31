@@ -1,4 +1,5 @@
 'use client'
+import { shortSteps } from '@/lib/chart-axis'
 import { addDays, startOfWeek, ymd } from '@/lib/date'
 import type { StepLog } from '@/lib/health-data'
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts'
@@ -55,7 +56,7 @@ export function WeeklyTrendChart({ logs }: { logs: StepLog[] }) {
             <YAxis
               width={52}
               tick={{ fontSize: 10, fill: 'var(--text_sub)' }}
-              tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+              tickFormatter={shortSteps}
             />
             <Tooltip
               contentStyle={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)', borderRadius: 12, fontSize: 12 }}

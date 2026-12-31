@@ -1,5 +1,7 @@
 'use client'
+import { stepAxis } from '@/lib/chart-axis'
 import { daysInMonth } from '@/lib/date'
+import { compareWithLastMonth } from '@/lib/step-summary'
 import type { StepLog } from '@/lib/health-data'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts'
 
@@ -22,6 +24,16 @@ function buildPastMonths(count: number): { year: number; month: number; key: str
   return out
 }
 
+// 今月の棒には「途中」を添え、終わった月と区別する
+function MonthTick({ x, y, payload, lastIndex }: any) {
+  return (
+    <text x={x} y={y + 10} textAnchor="middle" fontSize={11} fill="var(--text_sub)">
+      <tspan x={x}>{payload.value}</tspan>
+      {payload.index === lastIndex && <tspan x={x} dy={13}>（途中）</tspan>}
+    </text>
+  )
+}
+
 export function MonthlyChart({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: number }) {
   const sumByMonth = new Map<string, number>()
   logs.forEach(l => {
@@ -34,24 +46,16 @@ export function MonthlyChart({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: 
     return { label: m.label, key: m.key, steps, goal, achieved: steps >= goal }
   })
 
-  const thisMonth = rows[rows.length - 1]
-  const lastMonth = rows[rows.length - 2]
+  // 今月はまだ途中なので、先月も同じ日付までで比べる
+  const { thisMonth, lastMonth, pct } = compareWithLastMonth(logs, new Date())
   let diffComment = ''
   let diffColor = 'var(--text_sub)'
-  if (thisMonth && lastMonth && lastMonth.steps > 0) {
-    const pct = Math.round(((thisMonth.steps - lastMonth.steps) / lastMonth.steps) * 100)
-    if (pct > 0) {
-      diffComment = `📈 先月比 +${pct}% アップ！この調子！`
-      diffColor = 'var(--pos)'
-    } else if (pct < 0) {
-      diffComment = `📉 先月比 ${pct}%。ペースを取り戻そう`
-      diffColor = 'var(--neg)'
-    } else {
-      diffComment = '🟰 先月と同じペース'
-    }
-  } else if (thisMonth && thisMonth.steps > 0 && (!lastMonth || lastMonth.steps === 0)) {
-    diffComment = '🆕 今月から本格スタート！'
-    diffColor = 'var(--theme)'
+  if (pct != null) {
+    diffComment = `先月の同じ日まで（${lastMonth.toLocaleString()}歩）より ${pct > 0 ? '+' : pct === 0 ? '±' : ''}${pct}%`
+    if (pct > 0) diffColor = 'var(--pos)'
+    if (pct < 0) diffColor = 'var(--neg)'
+  } else if (thisMonth > 0) {
+    diffComment = '先月の同じ日までの記録がないため、比較はありません'
   }
 
   // 月の平均歩数ライン（参考用）
@@ -66,11 +70,11 @@ export function MonthlyChart({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: 
 
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={rows} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text_sub)' }} />
+          <XAxis dataKey="label" height={38} interval={0} tick={<MonthTick lastIndex={rows.length - 1} />} />
           <YAxis
-            width={52}
+            width={44}
+            {...stepAxis([refLine, ...rows.map(r => r.steps)])}
             tick={{ fontSize: 10, fill: 'var(--text_sub)' }}
-            tickFormatter={(v) => `${Math.round(v / 10000)}万`}
           />
           <Tooltip
             contentStyle={{ backgroundColor: 'var(--bg_lv2)', border: '1px solid var(--border_main)', borderRadius: 12, fontSize: 12 }}
@@ -88,19 +92,13 @@ export function MonthlyChart({ logs, dailyGoal }: { logs: StepLog[]; dailyGoal: 
             stroke="var(--pos)"
             strokeWidth={2}
             strokeDasharray="6 3"
-            label={{
-              value: `目標 ${(refLine / 10000).toFixed(1)}万`,
-              position: 'insideTopRight',
-              fontSize: 10,
-              fill: 'var(--pos)',
-            }}
           />
           <Bar dataKey="steps" radius={[6, 6, 0, 0]}>
             {rows.map((r, i) => (
               <Cell
                 key={i}
-                fill={r.achieved ? 'var(--theme)' : 'var(--text_sub2)'}
-                fillOpacity={i === rows.length - 1 ? 1 : 0.85}
+                fill={r.achieved || i === rows.length - 1 ? 'var(--theme)' : 'var(--text_sub2)'}
+                fillOpacity={i === rows.length - 1 && !r.achieved ? 0.45 : 0.85}
               />
             ))}
           </Bar>
